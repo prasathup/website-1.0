@@ -1,0 +1,127 @@
+---
+// Trial opening for the home page: a blank sheet with only the "Hi". A click, tap, key or
+// scroll opens it. Off unless <html data-intro> is set, which the head script in Layout does.
+---
+<button id="opening" type="button" aria-label="Open the page">
+	<img src="/HeartStopperSVG/Hi.svg" alt="" width="120" height="120" />
+</button>
+
+<script is:inline>
+	(function () {
+		var root = document.documentElement;
+		var button = document.getElementById('opening');
+		if (!button || root.dataset.intro !== 'hold') return;
+		var hi = button.firstElementChild;
+		var opened = false;
+		history.scrollRestoration = 'manual';
+
+		function finish() {
+			delete root.dataset.intro;
+			history.scrollRestoration = 'auto';
+		}
+
+		function open() {
+			if (opened) return;
+			opened = true;
+			document.removeEventListener('keydown', onKey);
+			try { sessionStorage.setItem('intro-seen', '1'); } catch (_) {}
+			var place = document.querySelector('#section-1 .hi-svg-container');
+			if (!place || !hi.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return finish();
+
+			// The "Hi" travels to its place beside the name, and the real one takes over there.
+			var a = hi.getBoundingClientRect();
+			var b = place.getBoundingClientRect();
+			var x = b.left + b.width / 2 - (a.left + a.width / 2);
+			var y = b.top + b.height / 2 - (a.top + a.height / 2);
+			// Its box is measured rotated, so compare the unrotated widths.
+			var scale = place.offsetWidth / hi.offsetWidth;
+			root.dataset.intro = 'open';
+			hi.animate(
+				[
+					{ transform: 'rotate(-7deg)' },
+					{ transform: 'translate(' + x * 0.42 + 'px,' + (y * 0.62 - 18) + 'px) scale(' + (1 + scale) / 2.1 + ') rotate(5deg)', offset: 0.45 },
+					{ transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ') rotate(-7deg)' }
+				],
+				{ duration: 1050, easing: 'cubic-bezier(0.45, 0, 0.2, 1)', fill: 'forwards' }
+			).onfinish = function () { root.dataset.introHi = 'home'; };
+			setTimeout(function () { finish(); delete root.dataset.introHi; }, 3400);
+		}
+
+		function onKey(e) {
+			if (e.key === 'Tab' || e.metaKey || e.ctrlKey || e.altKey || e.key === 'Shift') return;
+			// Enter and Space on the button already count as a click; keep them from doing more than that.
+			e.preventDefault();
+			open();
+		}
+
+		button.addEventListener('click', open);
+		button.addEventListener('wheel', function (e) { e.preventDefault(); open(); }, { passive: false });
+		button.addEventListener('touchmove', open, { passive: true });
+		document.addEventListener('keydown', onKey);
+	})();
+</script>
+
+<style is:global>
+	#opening { display: none; }
+
+	html[data-intro] #opening {
+		position: fixed;
+		inset: 0;
+		z-index: 100002;
+		display: grid;
+		place-items: center;
+		width: 100%;
+		border: 0;
+		background: none;
+		cursor: pointer;
+		touch-action: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	html[data-intro] #opening:focus-visible { outline-offset: -8px; }
+	html[data-intro="open"] #opening { pointer-events: none; }
+	#opening img {
+		width: clamp(84px, 15vmin, 132px);
+		height: auto;
+		transform: rotate(-7deg);
+	}
+	html[data-intro="hold"] #opening img {
+		animation: opening-hi 0.9s ease-out both, opening-wave 5s cubic-bezier(0.45, 0, 0.55, 1) 0.9s infinite;
+	}
+	html[data-intro="hold"] #opening:hover img { animation-duration: 0.9s, 2.4s; }
+	html[data-intro-hi] #opening { visibility: hidden; }
+
+	/* Blank sheet */
+	html[data-intro="hold"] :is(#header-container, #theme-toggle, #paint, .background-container,
+		.endosome-bg-container, .endosome-sketch, .name-title, .bio-paragraph),
+	html[data-intro="hold"] body::before,
+	html[data-intro="hold"] body::after {
+		opacity: 0 !important;
+	}
+	/* The page is still there for assistive tech, but nothing on it can be clicked yet */
+	html[data-intro="hold"] .endosome-bg-container a { pointer-events: none; }
+	html[data-intro]:not([data-intro-hi]) #section-1 .hi-svg-container { visibility: hidden; }
+
+	/* First the drawing and the name, then the words, then everything around them */
+	html[data-intro="open"] .endosome-sketch { animation: opening-fade 1.3s ease-out 0.15s both; }
+	html[data-intro="open"][data-look="graphite"] .endosome-sketch { animation: none; }
+	html[data-intro="open"] #section-1 .name-title { animation: opening-write 1s cubic-bezier(0.4, 0.1, 0.3, 1) 0.75s both; }
+	html[data-intro="open"] #section-1 .bio-paragraph { animation: opening-focus 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 1.25s both; }
+	html[data-intro="open"] :is(.background-container, .endosome-bg-container),
+	html[data-intro="open"] body::before,
+	html[data-intro="open"] body::after { animation: opening-from-nothing 1.1s ease-out 1.9s backwards; }
+	html[data-intro="open"] #header-container { animation: opening-from-nothing 1.1s ease-out 2.1s backwards; }
+	/* Their opacity is fixed with !important on touch screens, so fade these another way */
+	html[data-intro="open"] :is(#theme-toggle, #paint) { animation: opening-filter 1.1s ease-out 2.1s backwards; }
+
+	@keyframes opening-hi { from { opacity: 0; } }
+	@keyframes opening-wave { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(3deg); } }
+	@keyframes opening-fade { from { opacity: 0; } to { opacity: 1; } }
+	/* Ends at each element's own resting opacity */
+	@keyframes opening-from-nothing { from { opacity: 0; } }
+	@keyframes opening-filter { from { filter: opacity(0); } }
+	@keyframes opening-write { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5% -20% 0); } }
+	@keyframes opening-focus {
+		from { opacity: 0; filter: blur(9px); transform: translateY(10px); }
+		to { opacity: 1; filter: blur(0); transform: none; }
+	}
+</style>

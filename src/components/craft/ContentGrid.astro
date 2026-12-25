@@ -406,3 +406,32 @@ const layoutClass = columns === 2
     outline: none;
   }
 </style> 
+<script>
+  // The grid gives each kind of card a fixed number of rows, but a picture grows with the
+  // width of its card. Where the picture, the title and the tags need more, add rows.
+  function fitRows(grid: HTMLElement) {
+    const style = getComputedStyle(grid);
+    const gap = parseFloat(style.rowGap) || 0;
+    const row = parseFloat(style.gridAutoRows) || 20;
+    const cards = [...grid.querySelectorAll<HTMLElement>(':scope > [data-card-size]')];
+    cards.forEach((card) => card.style.removeProperty('--row-span'));
+    const spans = cards.map((card) => {
+      const [head, media, foot] = ['.card-header', '.card-media', '.card-footer'].map((s) => card.querySelector<HTMLElement>(s));
+      if (!head || !media) return 0;
+      const around = parseFloat(getComputedStyle(media).marginTop) * 2;
+      const need = head.offsetHeight + media.offsetHeight + around + (foot ? foot.offsetHeight + 40 : 24);
+      const span = Math.ceil((need + gap) / (row + gap));
+      return span > (parseInt(getComputedStyle(card).getPropertyValue('--row-span'), 10) || 15) ? span : 0;
+    });
+    cards.forEach((card, i) => { if (spans[i]) card.style.setProperty('--row-span', String(spans[i])); });
+  }
+
+  document.querySelectorAll<HTMLElement>('.craft-grid').forEach((grid) => {
+    let width = 0;
+    new ResizeObserver(() => {
+      if (grid.clientWidth === width) return;
+      width = grid.clientWidth;
+      fitRows(grid);
+    }).observe(grid);
+  });
+</script>

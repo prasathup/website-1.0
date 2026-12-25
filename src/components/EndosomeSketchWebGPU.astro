@@ -24,6 +24,9 @@
 </style>
 
 <script>
+    import { innerScroller } from '../lib/endosome-lens-scroll';
+    import { shaderSize } from '../lib/oval';
+
     // Configuration - matches original WebGL implementation exactly
     const CONFIG = {
         lightThemeColor: '#a0a0a0ac', // Darkened from #c1c0c0ac for better visibility on white
@@ -31,7 +34,6 @@
         mobileLightThemeColor: '#ada4a4ac', // Default to same as desktop
         mobileDarkThemeColor: '#04040678',  // Default to same as desktop
         elongation: 0.37,
-        scale: 1.4,
         strokeWidth: 0.01,
         noiseScale: 4.0,
         // Mobile specific settings
@@ -322,6 +324,9 @@
                 width = width * u.mobile_stroke_boost; 
             }
 
+            // Nothing is visible this far from the line, so skip the costly grain there
+            if (dist > max(0.06, width * 6.0)) { return vec4<f32>(u.stroke_color, 0.0); }
+
             // Grain
             let g1: f32 = snoise(p * 800.0) * 0.5 + 0.5;
             let g2: f32 = snoise(p * 1600.0) * 0.5 + 0.5;
@@ -368,6 +373,7 @@
         contentDim: [number, number] = [1000, 1000];
         contentPos: [number, number] = [0, 0];
         resizeObserver: ResizeObserver | null = null;
+        destroyed = false;
 
         constructor(canvas: HTMLCanvasElement) {
             this.canvas = canvas;
@@ -391,6 +397,10 @@
                 console.log('[Endosome] WebGPU: Adapter acquired');
 
                 this.device = await adapter.requestDevice();
+                // Sleep, a driver update or a crash can take the GPU away; start again when it does.
+                void this.device.lost.then(() => {
+                    if (!this.destroyed) restart(this);
+                });
                 
                 // Get WebGPU context - this can return null but doesn't throw
                 this.context = this.canvas.getContext('webgpu');
@@ -657,7 +667,7 @@
             const onScroll = () => {
                 const scroller = document.querySelector('.content-wrapper');
                 // Use the class applied by index.astro to determine scroll strategy strictly
-                const isMobileStrategy = document.body.classList.contains('is-mobile');
+                const isMobileStrategy = innerScroller() !== null;
                 
                 let currentScroll = 0;
                 let maxScroll = 1;
@@ -732,6 +742,12 @@
                 // Keep resolution as physical pixels (canvas.width/height) to maintain main endosome size/position
                 // Convert content_pos to physical pixels for correct fusion/fission event positioning
                 const dpr = Math.min(window.devicePixelRatio, 2);
+                const size = shaderSize(
+                    { width: this.contentDim[0], height: this.contentDim[1] },
+                    { width: window.innerWidth, height: window.innerHeight },
+                    dpr,
+                    isMobile > 0.5,
+                );
                 const contentPosXPhysical = this.contentPos[0] * dpr;
                 const contentPosYPhysical = (window.innerHeight - this.contentPos[1]) * dpr;
 
@@ -741,9 +757,8 @@
                     this.scrollProgress,                      // scroll (f32)
                     contentPosXPhysical,  // content_pos.x - converted to physical pixels for correct event positioning
                     contentPosYPhysical,  // content_pos.y (flipped) - converted to physical pixels for correct event positioning
-                    this.contentDim[0], this.contentDim[1],  // content_dim (vec2)
-                    // WINDOWS SPECIFIC FIX: Scale down to 0.99 to match CSS content scaling
-                    /Windows/.test(navigator.userAgent) ? 0.99 : CONFIG.scale, // scale (f32)
+                    size.dim[0], size.dim[1],                 // content_dim (vec2)
+                    size.scale,                               // scale (f32)
                     CONFIG.elongation,                        // elongation (f32)
                     CONFIG.strokeWidth,                       // stroke_width (f32)
                     isMobile,                                 // is_mobile (f32)
@@ -784,6 +799,7 @@
         };
 
         destroy() {
+            this.destroyed = true;
             if (this.rafId) cancelAnimationFrame(this.rafId);
             window.removeEventListener('resize', this.onResize);
             if (this.resizeObserver) {
@@ -816,9 +832,13 @@
         contentDim: [number, number] = [1000, 1000];
         contentPos: [number, number] = [0, 0];
         resizeObserver: ResizeObserver | null = null;
+        destroyed = false;
 
         constructor(canvas: HTMLCanvasElement) {
             this.canvas = canvas;
+            canvas.addEventListener('webglcontextlost', () => {
+                if (!this.destroyed) restart(this);
+            }, { once: true });
 
             // Detect mobile device
             this.isMobileDevice = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
@@ -827,7 +847,7 @@
             let gl: WebGL2RenderingContext | WebGLRenderingContext | null = canvas.getContext('webgl2', { 
                 alpha: true, 
                 antialias: true, 
-                premultipliedAlpha: false,
+                premultipliedAlpha: true,
                 powerPreference: 'high-performance' 
             });
             
@@ -843,7 +863,7 @@
                 gl = canvas.getContext('webgl', {
                     alpha: true,
                     antialias: true,
-                    premultipliedAlpha: false,
+                    premultipliedAlpha: true,
                     powerPreference: 'high-performance'
                 }) as WebGLRenderingContext | null;
             }
@@ -1013,7 +1033,7 @@
             const onScroll = () => {
                 const scroller = document.querySelector('.content-wrapper');
                 // Use the class applied by index.astro to determine scroll strategy strictly
-                const isMobileStrategy = document.body.classList.contains('is-mobile');
+                const isMobileStrategy = innerScroller() !== null;
                 
                 let currentScroll = 0;
                 let maxScroll = 1;
@@ -1291,6 +1311,8 @@
                     if (u_is_mobile > 0.5 && u_is_light_theme > 0.5) { 
                         width = width * u_mobile_stroke_boost; 
                     }
+                    // Nothing is visible this far from the line, so skip the costly grain there
+                    if (dist > max(0.06, width * 6.0)) { fragColor = vec4(0.0); return; }
                     float g1 = snoise(p * 800.0) * 0.5 + 0.5;
                     float g2 = snoise(p * 1600.0) * 0.5 + 0.5;
                     float g3 = snoise(p * 2400.0) * 0.5 + 0.5;
@@ -1303,7 +1325,8 @@
                     alpha = mix(alpha, alpha * 1.5, centerWeight);
                     alpha = clamp(alpha, 0.0, 1.0);
                     vec3 finalColor = u_stroke_color;
-                    fragColor = vec4(finalColor, alpha);
+                    // Premultiplied: iOS ignores premultipliedAlpha: false and showed a white page
+                    fragColor = vec4(finalColor * alpha, alpha);
                 }
             `.trim();
 
@@ -1314,12 +1337,16 @@
             if (!isWebGL2) {
                 finalVS = `attribute vec2 position; void main() { gl_Position = vec4(position, 0.0, 1.0); }`;
                 finalFS = `
+                    #ifdef GL_FRAGMENT_PRECISION_HIGH
+                    precision highp float;
+                    #else
                     precision mediump float;
+                    #endif
                     uniform vec2 u_resolution; uniform float u_time; uniform float u_scroll;
                     uniform vec2 u_content_dim; uniform vec2 u_content_pos;
                     uniform float u_scale; uniform vec3 u_stroke_color;
                     uniform float u_elongation; uniform float u_stroke_width;
-                    uniform float u_is_mobile;
+                    uniform float u_is_mobile; uniform float u_mobile_size;
 
                     vec3 mod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
                     vec2 mod289(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
@@ -1457,7 +1484,7 @@
                         float alpha = falloff * pow(g, 0.7);
                         alpha = clamp(alpha, 0.0, 1.0);
                         vec3 finalColor = u_stroke_color;
-                        gl_FragColor = vec4(finalColor, alpha);
+                        gl_FragColor = vec4(finalColor * alpha, alpha);
                     }
                 `;
             }
@@ -1553,16 +1580,14 @@
                         (window.innerHeight - this.contentPos[1]) * dpr  // Convert to physical pixels for correct event positioning
                     );
                 }
-                if (u['u_content_dim']) this.gl.uniform2f(u['u_content_dim'], this.contentDim[0], this.contentDim[1]);
-                
-                // WINDOWS SPECIFIC FIX (WebGPU & WebGL):
-                // Windows layout is scaled down (0.92) via CSS to fix overflow.
-                // We must scale down the endosome similarly (1.4 * 0.82 ~= 1.15) to match.
-                // NOTE: UserAgents on Windows can vary (Win64, Windows NT), 'Windows' covers all.
-                const isWindows = navigator.userAgent.includes("Windows");
-                const targetScale = isWindows ? 0.99 : CONFIG.scale;
-                
-                if (u['u_scale']) this.gl.uniform1f(u['u_scale'], targetScale);
+                const size = shaderSize(
+                    { width: this.contentDim[0], height: this.contentDim[1] },
+                    { width: window.innerWidth, height: window.innerHeight },
+                    dpr,
+                    this.isMobileDevice,
+                );
+                if (u['u_content_dim']) this.gl.uniform2f(u['u_content_dim'], size.dim[0], size.dim[1]);
+                if (u['u_scale']) this.gl.uniform1f(u['u_scale'], size.scale);
                 if (u['u_stroke_color']) this.gl.uniform3fv(u['u_stroke_color'], this.currentThemeColor);
                 if (u['u_elongation']) this.gl.uniform1f(u['u_elongation'], CONFIG.elongation);
                 if (u['u_stroke_width']) this.gl.uniform1f(u['u_stroke_width'], CONFIG.strokeWidth);
@@ -1585,6 +1610,7 @@
             if (this.resizeObserver) {
                 this.resizeObserver.disconnect();
             }
+            this.destroyed = true;
             const ext = this.gl.getExtension('WEBGL_lose_context');
             if (ext) ext.loseContext();
         }
@@ -1594,9 +1620,32 @@
     // INITIALIZATION WITH FALLBACK - OPTIMIZED FOR FAST LOADING
     // ============================================================================
     
-    let renderer: WebGPUEndosomeRenderer | WebGLEndosomeRenderer | null = null;
+    let renderer: WebGPUEndosomeRenderer | WebGLEndosomeRenderer | { destroy(): void } | null = null;
     let isInitializing = false;
     let isInitialized = false;
+
+    /** A canvas keeps the first kind of context it was asked for, so another renderer needs a new one. */
+    function freshCanvas(old: HTMLCanvasElement): HTMLCanvasElement {
+        const next = old.cloneNode(false) as HTMLCanvasElement;
+        delete next.dataset['renderer'];
+        next.style.display = '';
+        old.replaceWith(next);
+        return next;
+    }
+
+    let restarts = 0;
+    /** Draw again on a new canvas after the GPU went away. A few tries only, in case it keeps failing. */
+    function restart(lost: { destroy(): void }) {
+        if (renderer !== null && renderer !== lost) return;
+        lost.destroy();
+        renderer = null;
+        isInitialized = false;
+        const canvas = document.getElementById('endosome-canvas') as HTMLCanvasElement | null;
+        if (!canvas || restarts >= 3) return;
+        restarts += 1;
+        freshCanvas(canvas);
+        setTimeout(init, 500 * restarts);
+    }
 
     // Fast initialization - start immediately when script runs
     async function init() {
@@ -1612,7 +1661,7 @@
             renderer = null;
         }
         
-        const canvas = document.getElementById('endosome-canvas') as HTMLCanvasElement;
+        let canvas = document.getElementById('endosome-canvas') as HTMLCanvasElement;
         if (!canvas) {
             // Canvas not ready - this shouldn't happen if tryInit is used, but safety check
             return;
@@ -1620,6 +1669,20 @@
 
         isInitializing = true;
         try {
+            // The graphite look draws its own endosome. If it cannot, the current one takes over below.
+            if (document.documentElement.dataset['look'] === 'graphite') {
+                try {
+                    const { GraphiteEndosome } = await import('../lib/graphite/endosome');
+                    renderer = new GraphiteEndosome(canvas);
+                    canvas.dataset['renderer'] = 'graphite';
+                    isInitialized = true;
+                    return;
+                } catch (e) {
+                    console.warn('[Endosome] Graphite drawing not available:', e);
+                    canvas = freshCanvas(canvas);
+                }
+            }
+
             // Try WebGPU first
             const webgpuRenderer = new WebGPUEndosomeRenderer(canvas);
             const webgpuSuccess = await webgpuRenderer.init();
@@ -1632,7 +1695,9 @@
                 console.log('[Endosome] Renderer: WebGPU');
                 isInitialized = true;
             } else {
-                // Fallback to WebGL
+                // Fallback to WebGL, on a canvas WebGPU has not touched
+                webgpuRenderer.destroy();
+                canvas = freshCanvas(canvas);
                 try {
                     // Log diagnostic info for WebGL fallback
                     const testCanvas = document.createElement('canvas');
@@ -1640,9 +1705,10 @@
                     const webgl1Available = !!testCanvas.getContext('webgl');
                     console.log(`[Endosome] WebGPU unavailable, trying WebGL... (WebGL2: ${webgl2Available}, WebGL1: ${webgl1Available})`);
                     
-                    renderer = new WebGLEndosomeRenderer(canvas);
+                    const webgl = new WebGLEndosomeRenderer(canvas);
+                    renderer = webgl;
                     // Always set data attribute for debugging (production-safe)
-                    const isWebGL2 = renderer.gl instanceof WebGL2RenderingContext;
+                    const isWebGL2 = webgl.gl instanceof WebGL2RenderingContext;
                     canvas.dataset['renderer'] = isWebGL2 ? 'webgl2' : 'webgl1';
                     // Log renderer type always for production debugging
                     console.log(`[Endosome] Renderer: ${isWebGL2 ? 'WebGL2' : 'WebGL1'}`);

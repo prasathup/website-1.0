@@ -1,0 +1,361 @@
+/*
+ * Graphite: a second look for the whole site. Pencil on the same coloured paper.
+ * Everything here applies only when <html data-look="graphite">, so the current look
+ * is untouched. The drawings (--drawn-*) come from pencil.css, which Layout.astro loads only
+ * for this look. They hold no colour of their own: they are masks, and the colour comes from
+ * the site's palette. Artwork and photos are never masked.
+ * The doubled :root is there to win over the !important rules of the current look.
+ */
+/* Loaded only when this look uses it. Made by scripts/graphite/make-fonts.mjs. */
+@font-face {
+  font-family: 'Tilt Neon Plus';
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/tilt-neon-plus-400-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Tilt Neon Plus';
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/tilt-neon-plus-500-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: 'Tilt Neon Plus';
+  font-weight: 600 700;
+  font-display: swap;
+  src: url('/fonts/tilt-neon-plus-600-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215;
+}
+
+:root:root[data-look="graphite"] {
+  --pencil: #3a3836;
+  --pencil-soft: 0.55;
+  --pencil-inner: 0.55; /* boxes inside a box */
+  --pencil-hover: 0.9;
+  --pencil-pill: 0.6;
+  --sketch-shadow: 0 5px 18px rgb(58 50 40 / 0.055);
+  /* Without the drawings nothing is painted, rather than a solid block */
+  --blank: linear-gradient(transparent, transparent);
+}
+:root:root[data-look="graphite"].dark {
+  /* On dark paper a light line glares, so it is dimmer and boxes inside a box fainter still */
+  --pencil: #a7a4b6;
+  --pencil-soft: 0.26;
+  --pencil-inner: 0.16;
+  --pencil-hover: 0.42;
+  --pencil-pill: 0.34;
+  --sketch-shadow: 0 6px 24px rgb(0 0 0 / 0.22);
+}
+
+/* ----- Paper: flat, with a breath of shading that fades out from one corner ----- */
+:root:root[data-look="graphite"] body::before {
+  content: '';
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  width: min(46rem, 95vw);
+  aspect-ratio: 1;
+  z-index: -2; /* under the artwork */
+  pointer-events: none;
+  background: var(--pencil);
+  opacity: 0.12;
+  -webkit-mask: var(--drawn-hatch, var(--blank)) 100% 100% / 240px, radial-gradient(circle farthest-side at 100% 100%, #000, rgb(0 0 0 / 0.88) 11%, rgb(0 0 0 / 0.66) 24%, rgb(0 0 0 / 0.42) 38%, rgb(0 0 0 / 0.22) 53%, rgb(0 0 0 / 0.09) 68%, rgb(0 0 0 / 0.025) 83%, transparent);
+  -webkit-mask-composite: source-in;
+  mask: var(--drawn-hatch, var(--blank)) 100% 100% / 240px, radial-gradient(circle farthest-side at 100% 100%, #000, rgb(0 0 0 / 0.88) 11%, rgb(0 0 0 / 0.66) 24%, rgb(0 0 0 / 0.42) 38%, rgb(0 0 0 / 0.22) 53%, rgb(0 0 0 / 0.09) 68%, rgb(0 0 0 / 0.025) 83%, transparent);
+  mask-composite: intersect;
+}
+:root:root[data-look="graphite"].dark body::before { opacity: 0.085; }
+
+/* On the home page this layer repeats the page colour, which would hide the shading */
+:root:root[data-look="graphite"] .background-container .base-color { background: none; }
+
+/* ----- Lettering: the site's colours, laid down with a pencil ----- */
+:root:root[data-look="graphite"] .animated-gradient,
+:root:root[data-look="graphite"] .craft-title,
+:root:root[data-look="graphite"] .card-title,
+:root:root[data-look="graphite"] .content-section:not([id^="section-"]) :is(h2, h3) {
+  animation: none;
+  text-shadow: none;
+  -webkit-mask: var(--drawn-lead, linear-gradient(#000, #000)) 0 0 / 128px;
+  mask: var(--drawn-lead, linear-gradient(#000, #000)) 0 0 / 128px;
+}
+:root:root[data-look="graphite"] p, :root:root[data-look="graphite"] li, :root:root[data-look="graphite"] h2, :root:root[data-look="graphite"] h3, :root:root[data-look="graphite"] h4, :root:root[data-look="graphite"] h6 { text-shadow: none; }
+
+/* ----- Font: Tilt Neon Plus for all text. Code and the icon font keep theirs. ----- */
+:root:root[data-look="graphite"] :is(body, body *):not(code, pre, kbd, code *, pre *, [class*="material-symbols"]) {
+  font-family: 'Tilt Neon Plus', 'Ubuntu', 'Ubuntu Fallback', system-ui, sans-serif !important;
+}
+
+/* ----- Boxes: the same light and paper as before, with the outline drawn by hand ----- */
+:root:root[data-look="graphite"] .glass-panel,
+:root:root[data-look="graphite"] .content-section:not([id^="section-"]),
+:root:root[data-look="graphite"] .card-link,
+:root:root[data-look="graphite"] .media-card,
+:root:root[data-look="graphite"] .curated-collections,
+:root:root[data-look="graphite"] .curated-item-card,
+:root:root[data-look="graphite"] .album-card,
+:root:root[data-look="graphite"] .glass-panel:hover,
+:root:root[data-look="graphite"] .content-section:not([id^="section-"]):hover,
+:root:root[data-look="graphite"] .card-link:hover,
+:root:root[data-look="graphite"] .media-card:hover,
+:root:root[data-look="graphite"] .curated-collections:hover,
+:root:root[data-look="graphite"] .curated-item-card:hover,
+:root:root[data-look="graphite"] .album-card:hover {
+  border-color: transparent !important;
+  box-shadow: var(--sketch-shadow) !important;
+}
+:root:root[data-look="graphite"] #paint-panel { border-color: transparent; border-radius: 15px; }
+:root:root[data-look="graphite"] .craft-card,
+:root:root[data-look="graphite"] .craft-card:hover { box-shadow: none !important; }
+:root:root[data-look="graphite"] .quote-card,
+:root:root[data-look="graphite"] .curated-collections,
+:root:root[data-look="graphite"] .curated-item-card,
+:root:root[data-look="graphite"] .album-card { position: relative; }
+:root:root[data-look="graphite"] .glass-panel::after,
+:root:root[data-look="graphite"] .content-section:not([id^="section-"])::after,
+:root:root[data-look="graphite"] .card-link:not([data-collection="journey"])::after,
+:root:root[data-look="graphite"] .card-link[data-collection="journey"] > .craft-card::after,
+:root:root[data-look="graphite"] .curated-collections::after,
+:root:root[data-look="graphite"] .curated-item-card::after,
+:root:root[data-look="graphite"] .album-card::after,
+:root:root[data-look="graphite"] #paint-panel::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--pencil);
+  opacity: var(--pencil-soft);
+  -webkit-mask: var(--drawn-box, var(--blank));
+  mask: var(--drawn-box, var(--blank));
+  transition: opacity 0.35s ease;
+}
+:root:root[data-look="graphite"] .craft-grid.theme-notes .card-link::after { content: '' !important; display: block !important; }
+:root:root[data-look="graphite"] #paint-panel::after { inset: -1px; -webkit-mask: var(--drawn-pill, var(--blank)); mask: var(--drawn-pill, var(--blank)); }
+:root:root[data-look="graphite"] .curated-item-card::after,
+:root:root[data-look="graphite"] .album-card::after { opacity: var(--pencil-inner); }
+/* These clip what sticks out, so the line stays just inside */
+:root:root[data-look="graphite"] .card-link:not([data-collection="journey"])::after,
+:root:root[data-look="graphite"] .card-link[data-collection="journey"] > .craft-card::after,
+:root:root[data-look="graphite"] .curated-item-card::after,
+:root:root[data-look="graphite"] .album-card::after { inset: 0; }
+:root:root[data-look="graphite"] .card-link:not([data-collection="journey"]):is(:hover, :focus-within)::after,
+:root:root[data-look="graphite"] .card-link[data-collection="journey"]:is(:hover, :focus-within) > .craft-card::after,
+:root:root[data-look="graphite"] .curated-item-card:hover::after,
+:root:root[data-look="graphite"] .album-card:hover::after { opacity: var(--pencil-hover); }
+
+/* Pictures and videos: a frame around them, never on them. On the cards the picture sits inside a padded,
+   clipping box, so the clipping goes and the frame follows the picture. */
+:root:root[data-look="graphite"] .media-card { position: relative; }
+:root:root[data-look="graphite"] .card-media { overflow: visible; content-visibility: visible; }
+:root:root[data-look="graphite"] .media-card::after,
+:root:root[data-look="graphite"] .card-media::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--pencil);
+  opacity: var(--pencil-soft);
+  -webkit-mask: var(--drawn-box, var(--blank));
+  mask: var(--drawn-box, var(--blank));
+}
+:root:root[data-look="graphite"] .card-media::after { inset: -8px calc(var(--spacing-md, 1.5rem) - 8px); }
+
+/* The calendar: only its frame is drawn, the calendar itself stays as it is */
+:root:root[data-look="graphite"] .journey-calendar-container::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--pencil);
+  opacity: var(--pencil-soft);
+  -webkit-mask: var(--drawn-box, var(--blank));
+  mask: var(--drawn-box, var(--blank));
+}
+
+/* ----- Pills: a loop of pencil with a touch of its own colour inside ----- */
+:root:root[data-look="graphite"] .tag-pill,
+:root:root[data-look="graphite"] .project-date,
+:root:root[data-look="graphite"] .artist-hashtag,
+:root:root[data-look="graphite"] .carousel-tab {
+  position: relative;
+  border-color: transparent !important;
+  background: color-mix(in srgb, currentColor 7%, transparent) !important;
+  box-shadow: none !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root:root[data-look="graphite"] .tag-pill::after,
+:root:root[data-look="graphite"] .project-date::after,
+:root:root[data-look="graphite"] .artist-hashtag::after,
+:root:root[data-look="graphite"] .carousel-tab::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  background: currentColor;
+  opacity: var(--pencil-pill);
+  -webkit-mask: var(--drawn-pill, var(--blank));
+  mask: var(--drawn-pill, var(--blank));
+}
+/* The tabs on Notes: the open one is pressed harder */
+:root:root[data-look="graphite"] .carousel-tab:not(.active, :hover)::after { opacity: calc(var(--pencil-pill) * 0.55); }
+:root:root[data-look="graphite"] .carousel-tab.active { background: color-mix(in srgb, currentColor 14%, transparent) !important; }
+:root:root[data-look="graphite"] .carousel-tab.active::after { opacity: calc(var(--pencil-pill) * 1.4); }
+
+:root:root[data-look="graphite"] .craft-card .tag-pill::after {
+  /* Smaller pills: the same loop, drawn at a smaller size */
+  inset: -1px auto auto -1px;
+  width: calc((100% + 2px) / 0.72);
+  height: calc((100% + 2px) / 0.72);
+  transform: scale(0.72);
+  transform-origin: 0 0;
+}
+
+/* Links in running text are underlined, not lit up */
+:root:root[data-look="graphite"] .craft-subtitle a,
+:root:root[data-look="graphite"] .craft-subtitle a:hover,
+:root:root[data-look="graphite"] .content-section a,
+:root:root[data-look="graphite"] .content-section a:hover {
+  text-shadow: none !important;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+:root:root[data-look="graphite"] .content-section h2::after {
+  height: 8px;
+  border-radius: 0;
+  box-shadow: none;
+  background: currentColor !important;
+  -webkit-mask: var(--drawn-line, var(--blank)) 50% / 100% 100% no-repeat;
+  mask: var(--drawn-line, var(--blank)) 50% / 100% 100% no-repeat;
+}
+
+/* ----- Menu: colour rubbed softly into the paper behind the icon ----- */
+:root:root[data-look="graphite"] .menu-icon,
+:root:root[data-look="graphite"] .group:hover .menu-icon,
+:root:root[data-look="graphite"] .menu-icon.active,
+:root:root[data-look="graphite"] .group:hover .menu-icon.active { box-shadow: none !important; }
+:root:root[data-look="graphite"] .menu-icon::before {
+  content: '';
+  position: absolute;
+  inset: -16px;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(var(--icon-color-rgb), 0.5), rgba(var(--icon-color-rgb), 0.4) 22%, rgba(var(--icon-color-rgb), 0.24) 42%, rgba(var(--icon-color-rgb), 0.11) 62%, rgba(var(--icon-color-rgb), 0.03) 82%, transparent);
+  -webkit-mask: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), var(--drawn-hatch, var(--blank)) 30% 60% / 150px;
+  mask: linear-gradient(rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.45)), var(--drawn-hatch, var(--blank)) 30% 60% / 150px;
+  opacity: 0;
+  transform: scale(0.7);
+  transition: opacity 0.45s ease, transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+:root:root[data-look="graphite"] .menu-icon.active::before { opacity: 0.7; transform: none; }
+:root:root[data-look="graphite"] .menu-item a:focus-visible .menu-icon::before,
+:root:root[data-look="graphite"] .menu-carried .menu-icon.active::before { opacity: 1; transform: none; }
+@media (hover: hover) {
+  :root:root[data-look="graphite"] .group:hover .menu-icon::before { opacity: 1; transform: none; }
+}
+
+/* The icons themselves: the font's solid shapes step aside for drawn ones in the same colours */
+:root:root[data-look="graphite"] .menu-icon { -webkit-text-fill-color: transparent; }
+:root:root[data-look="graphite"] .menu-icon::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  forced-color-adjust: none;
+  background: currentColor;
+  -webkit-mask: var(--drawn-icon, var(--blank)) 50% / contain no-repeat;
+  mask: var(--drawn-icon, var(--blank)) 50% / contain no-repeat;
+}
+/* At rest the menu is dim; lines need a little more strength than the solid shapes to be seen */
+:root:root[data-look="graphite"] .menu-glow-safe-area:not(.menu-visible) .menu-wrapper { opacity: 0.36; }
+/* A thin line in these deep colours gets lost on dark paper */
+:root:root[data-look="graphite"].dark .menu-icon::after { background: color-mix(in srgb, currentColor 82%, white); }
+
+/* ----- Small things ----- */
+/* The two links on the home page (read more, open source): a breath of colour, clearer when pointed at */
+:root:root[data-look="graphite"] .endosome-bg-pill,
+:root:root[data-look="graphite"] .endosome-bg-pill:hover {
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--pencil) 30%, transparent);
+  box-shadow: none;
+  filter: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root:root[data-look="graphite"] .endosome-bg-pill::before { box-shadow: none; background: radial-gradient(closest-side, currentColor, transparent); opacity: 0.2; }
+:root:root[data-look="graphite"].dark .endosome-bg-pill { border-color: color-mix(in srgb, var(--pencil) 24%, transparent); }
+:root:root[data-look="graphite"].dark .endosome-bg-pill::before { opacity: 0.13; }
+:root:root[data-look="graphite"] .endosome-wrapper:is(:hover, :focus-within) .endosome-bg-pill { border-color: color-mix(in srgb, var(--pencil) 75%, transparent); }
+:root:root[data-look="graphite"] .endosome-wrapper:is(:hover, :focus-within) .endosome-bg-pill::before { opacity: 0.4; }
+:root:root[data-look="graphite"] .endosome-bg-pill.theme-stardust { color: var(--rainbow-bio); }
+:root:root[data-look="graphite"] .endosome-bg-pill.theme-github { color: var(--rainbow-projects); }
+:root:root[data-look="graphite"] #theme-toggle,
+:root:root[data-look="graphite"] #paint-toggle {
+  background: none;
+  border-color: color-mix(in srgb, var(--pencil) 45%, transparent);
+  box-shadow: none;
+}
+
+@media (max-width: 767px) {
+  :root:root[data-look="graphite"] :is(#theme-toggle, #paint-toggle) { background: color-mix(in srgb, var(--current-bg-light) 88%, transparent); }
+  :root:root[data-look="graphite"].dark :is(#theme-toggle, #paint-toggle) { background: color-mix(in srgb, var(--current-bg-dark) 88%, transparent); }
+}
+
+:root:root[data-look="graphite"] .social-links a,
+:root:root[data-look="graphite"] .social-links a:hover {
+  background: none;
+  box-shadow: none;
+  border: 1.4px solid color-mix(in srgb, var(--pencil) 60%, transparent);
+  border-radius: 48% 52% 55% 45% / 52% 47% 53% 48%;
+}
+:root:root[data-look="graphite"] .social-links a:hover { border-color: var(--pencil); }
+
+/* The strip on the notes: punched holes and a ruled line, inside the outline of the card. The strip's own
+   teal and purple stay as a touch of colour in the pencil. */
+:root:root[data-look="graphite"] .craft-grid.theme-notes .card-link::before {
+  --strip-shade: rgb(0 0 0 / 0.1);
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  border: 0;
+  border-radius: 14px 0 0 14px;
+  box-shadow: none;
+  background: linear-gradient(color-mix(in srgb, var(--pencil) 72%, rgb(45 212 191)), color-mix(in srgb, var(--pencil) 72%, rgb(155 101 230)));
+  opacity: var(--pencil-soft);
+  -webkit-mask: var(--drawn-binder, var(--blank)) 0 0 / 28px 120px no-repeat round, linear-gradient(var(--strip-shade), var(--strip-shade)) 0 0 / 25px 100% no-repeat;
+  mask: var(--drawn-binder, var(--blank)) 0 0 / 28px 120px no-repeat round, linear-gradient(var(--strip-shade), var(--strip-shade)) 0 0 / 25px 100% no-repeat;
+}
+:root:root[data-look="graphite"].dark .craft-grid.theme-notes .card-link::before { --strip-shade: rgb(0 0 0 / 0.2); opacity: calc(var(--pencil-soft) * 1.25); }
+
+/* The search box beside the page titles: a drawn outline, pressed harder while typing */
+:root:root[data-look="graphite"] .search-reveal .ghost-search-input,
+:root:root[data-look="graphite"] .search-reveal .ghost-search-input:focus {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--pencil) 6%, transparent);
+  box-shadow: none;
+}
+:root:root[data-look="graphite"] .search-reveal::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  background: var(--pencil);
+  opacity: var(--pencil-pill);
+  -webkit-mask: var(--drawn-field, var(--blank));
+  mask: var(--drawn-field, var(--blank));
+  transition: opacity 0.35s ease;
+}
+:root:root[data-look="graphite"] .search-reveal:focus-within::after { opacity: 0.95; }
+:root:root[data-look="graphite"].dark .search-reveal:focus-within::after { opacity: 0.75; }
+:root:root[data-look="graphite"] .craft-card a,
+:root:root[data-look="graphite"] .craft-card strong,
+:root:root[data-look="graphite"] .craft-card em { text-shadow: none !important; }
+
+/* The home text is very faint in the dark; on top of the hatching it needs a little more strength */
+:root:root[data-look="graphite"].dark .content-section .bio-paragraph { color: rgb(165 167 162 / 0.74); }

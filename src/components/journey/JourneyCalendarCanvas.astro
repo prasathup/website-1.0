@@ -416,7 +416,8 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
      private readonly GRID_YEARS = 100;
     
     // Grid dimensions
-    private cellSize = 0;
+    private cellSize = 0; // height of a week
+    private cellW = 0; // width of a week
     private gridW = 0;
     private gridX0 = 0;
     private gridY0 = 0;
@@ -579,9 +580,9 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
        const isMobile = viewportWidth <= 768;
        const isSmallMobile = viewportWidth <= 480;
        
-       // AGGRESSIVE SOLUTION: Force full viewport width usage
-       // SIMPLE SOLUTION: Use viewport width directly
-       const targetWidth = viewportWidth - 40; // 20px margin on each side
+       // The space the canvas really has. Guessing it from the window made the browser squeeze
+       // the canvas on narrow screens, and the cursor then lit up the wrong weeks.
+       const targetWidth = this.canvas.parentElement?.clientWidth || viewportWidth - 40;
        const targetHeight = Math.round(viewportHeight * 0.85);
        
        // Simple spacing calculations - adjusted for closer labels
@@ -590,24 +591,18 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
        const bottomPadding = isSmallMobile ? 20 : isMobile ? 25 : 30;
        const yearLabelWidth = isSmallMobile ? 30 : isMobile ? 35 : 40; // Reduced for closer year labels
        
-       // UNIVERSAL FIX: Calculate phase label width based on available space
-       const reservedSpace = (horizontalPadding * 2) + yearLabelWidth + (this.GRID_WEEKS * 8);
-       const availableForLabels = Math.max(0, targetWidth - reservedSpace);
-       this.phaseLabelWidth = Math.max(60, Math.min(120, availableForLabels));
-       
-       // Calculate grid dimensions
-       const availableWidth = targetWidth - (horizontalPadding * 2) - yearLabelWidth - this.phaseLabelWidth;
-       const availableHeight = targetHeight - topLabelSpace - bottomPadding;
-       
-       const widthConstraint = availableWidth / this.GRID_WEEKS;
-       const heightConstraint = availableHeight / this.GRID_YEARS;
-       
-       // SIMPLE CELL SIZE: Just use the constraint
-       this.cellSize = Math.round(Math.max(widthConstraint, heightConstraint));
-       this.cellSize = Math.max(this.cellSize, 8); // Simple minimum
-       this.cellSize = Math.min(this.cellSize, 25); // Simple maximum
-       
-       this.gridW = this.cellSize * this.GRID_WEEKS;
+       const available = targetWidth - (horizontalPadding * 2) - yearLabelWidth;
+       this.phaseLabelWidth = isSmallMobile ? 54 : Math.max(60, Math.min(120, available - this.GRID_WEEKS * 8));
+
+       // Whole device pixels keep the gaps between the cells even. On narrow screens a week
+       // gets narrower than it is high, so that 100 years stay readable.
+       const widthConstraint = (available - this.phaseLabelWidth) / this.GRID_WEEKS;
+       const heightConstraint = (targetHeight - topLabelSpace - bottomPadding) / this.GRID_YEARS;
+       const whole = (size: number) => Math.floor(size * this.devicePixelRatio) / this.devicePixelRatio;
+       this.cellSize = Math.min(25, Math.max(8, whole(widthConstraint), Math.round(heightConstraint)));
+       this.cellW = Math.max(2, Math.min(this.cellSize, whole(widthConstraint)));
+
+       this.gridW = this.cellW * this.GRID_WEEKS;
        const gridH = this.cellSize * this.GRID_YEARS;
        
        // DIRECT SOLUTION: Calculate canvas width based on content
@@ -645,59 +640,28 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
        this.gridY0 = topLabelSpace;
        
        this.currentWeekCoord = {
-         x: this.gridX0 + (this.currentWeek?.week || 0) * this.cellSize,
+         x: this.gridX0 + (this.currentWeek?.week || 0) * this.cellW,
          y: this.gridY0 + (this.currentWeek?.year || 0) * this.cellSize
        };
        
-       console.log('DIRECT CANVAS SIZING:', {
-         viewport: `${viewportWidth}x${viewportHeight}`,
-         targetWidth: targetWidth,
-         calculatedCanvasW: calculatedCanvasW,
-         finalCanvasW: this.canvasW,
-         cellSize: this.cellSize,
-         gridSize: `${this.gridW}x${gridH}`,
-         phaseLabelWidth: this.phaseLabelWidth,
-         gridX0: this.gridX0
-       });
-       
-      // FORCE REFRESH: Trigger immediate redraw to override Safari's rendering
-      // Use RAF for more reliable timing than setTimeout(0)
-      requestAnimationFrame(() => {
-        this.render();
-        
-        // Check Safari sizing after a short delay
-        // Safari sometimes misinterprets canvas dimensions during initial render
-        setTimeout(() => {
-          const actualWidth = this.canvas.getBoundingClientRect().width;
-          if (Math.abs(actualWidth - this.canvasW) > 5) {
-            console.log('SAFARI SIZE MISMATCH:', {
-              expected: this.canvasW,
-              actual: actualWidth,
-              difference: actualWidth - this.canvasW
-            });
-            // Force correct size with important flag
-            this.canvas.style.setProperty('width', `${Math.round(this.canvasW)}px`, 'important');
-            this.render();
-          }
-        }, 100);
-      });
+      requestAnimationFrame(() => this.render());
      }
-
 
     private setupEventListeners() {
       // Mouse move for trail effect
       this.canvas.addEventListener('mousemove', (e) => {
         const rect = this.canvas.getBoundingClientRect();
-        this.mousePos.x = e.clientX - rect.left;
-        this.mousePos.y = e.clientY - rect.top;
+        // From the size on screen to the size it was drawn at, in case the two ever differ
+        this.mousePos.x = (e.clientX - rect.left) * (this.canvasW / rect.width);
+        this.mousePos.y = (e.clientY - rect.top) * (this.canvasH / rect.height);
         
         // Add to trail buffer
-        const week = Math.floor((this.mousePos.x - this.gridX0) / this.cellSize);
+        const week = Math.floor((this.mousePos.x - this.gridX0) / this.cellW);
         const year = Math.floor((this.mousePos.y - this.gridY0) / this.cellSize);
         
         
         if (week >= 0 && week < this.GRID_WEEKS && year >= 0 && year < this.GRID_YEARS) {
-          const x = this.gridX0 + week * this.cellSize;
+          const x = this.gridX0 + week * this.cellW;
           const y = this.gridY0 + year * this.cellSize;
           
           // Only add to trail if it's a new position (avoid duplicates)
@@ -808,12 +772,12 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
            
            if (!weekData) continue;
            
-           const x = this.gridX0 + week * this.cellSize;
+           const x = this.gridX0 + week * this.cellW;
            const y = this.gridY0 + year * this.cellSize;
            
            // Add small gap between cells
            const gap = 1; // 1 pixel gap
-           const cellW = this.cellSize - gap;
+           const cellW = this.cellW - gap;
            const cellH = this.cellSize - gap;
            
            // Calculate rounded corner radius based on cell size
@@ -887,7 +851,7 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
        this.ctx.textBaseline = "bottom";
        // ALIGN "W" TO WEEK 1: Position WEEKS so the "W" aligns with week number 1
        const weeksLabelY = this.gridY0 - 20; // Increased gap from 15 to 20px for better spacing
-       const week1CenterX = this.gridX0 + this.cellSize / 2 - 8; // Move left 8px for proper alignment
+       const week1CenterX = this.gridX0 + this.cellW / 2 - 8; // Move left 8px for proper alignment
        this.ctx.fillText("WEEKS", week1CenterX, weeksLabelY);
        this.ctx.restore();
 
@@ -932,7 +896,7 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
          this.ctx.fillStyle = this.theme === "dark" ? '#ffffff' : '#1e293b'; // Higher contrast colors
          this.ctx.textAlign = "center";
          this.ctx.textBaseline = "bottom";
-         this.ctx.fillText(`${w}`, this.gridX0 + (w - 1) * this.cellSize + this.cellSize / 2, weekLabelY);
+         this.ctx.fillText(`${w}`, this.gridX0 + (w - 1) * this.cellW + this.cellW / 2, weekLabelY);
          this.ctx.restore();
        });
 
@@ -975,7 +939,7 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
            
            // UNIFORM CONTAINER WIDTH: Keep containers aligned
            const uniformWidth = isSmallMobile ? 50 : isMobile ? 70 : 90; // Same width for all containers
-           const optimalWidth = uniformWidth;
+           const optimalWidth = Math.min(uniformWidth, this.phaseLabelWidth - phaseLabelSpacing);
            
            // Draw background with optimal width
            const bgPadding = 4;
@@ -1001,14 +965,21 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
            
            // SIMPLE, BULLETPROOF SOLUTION: Fixed spacing that just works
            // Phase name at top
-           this.ctx.fillText(phaseName, 0, -20);
+           // Name and years sit side by side around the middle, and the name shrinks to fit a short box
+           const room = heightPx - bgPadding * 2 - 8;
+           const textW = this.ctx.measureText(phaseName).width;
+           const nameSize = textW > room ? Math.max(6, phaseFontSize * (room / textW)) : phaseFontSize;
+           this.ctx.font = `bold ${nameSize}px ${systemFont}`;
+           const hasAge = !!ageRange && heightPx > 50;
+           const nameX = hasAge ? -Math.min(20, optimalWidth * 0.17) : 0;
+           this.ctx.fillText(phaseName, 0, nameX);
            
            // Year period below phase name - SIMPLE and RELIABLE
            if (ageRange && heightPx > 50) {
              const ageFontSize = Math.max(9, Math.min(12, this.cellSize * 0.5)); // Simple font size
              this.ctx.font = `${ageFontSize}px ${systemFont}`;
              this.ctx.fillStyle = this.theme === "dark" ? '#cbd5e1' : '#64748b';
-             this.ctx.fillText(ageRange, 0, 0); // Simple positioning
+             this.ctx.fillText(ageRange, 0, nameX + nameSize / 2 + ageFontSize / 2 + 3); // Simple positioning
            }
            
            this.ctx.restore();
@@ -1025,8 +996,8 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
         if (alpha > 0) {
           // Get the week data for this position to determine phase color
           // trailCell.x and trailCell.y are already the grid coordinates, not pixel coordinates
-          const week = Math.floor((trailCell.x - this.gridX0) / this.cellSize);
-          const year = Math.floor((trailCell.y - this.gridY0) / this.cellSize);
+          const week = Math.floor((trailCell.x - this.gridX0) / this.cellW + 0.5);
+          const year = Math.floor((trailCell.y - this.gridY0) / this.cellSize + 0.5);
           
           // Ensure we're within bounds
           if (week >= 0 && week < this.GRID_WEEKS && year >= 0 && year < this.GRID_YEARS) {
@@ -1041,7 +1012,7 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
               const isCurrentCursor = index === this.trailBuffer.length - 1;
               const glowIntensity = isCurrentCursor ? alpha : alpha * 0.3; // Much more subtle for trail
               
-              this.drawNaturalGlow(trailCell.x, trailCell.y, this.cellSize, glowIntensity, phaseColor);
+              this.drawNaturalGlow(trailCell.x, trailCell.y, glowIntensity, phaseColor);
             }
           }
         }
@@ -1082,16 +1053,17 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
       const alpha = 0.4 + 0.2 * Math.sin(Math.PI * 2 * t);
       
       // Create the natural glow using high-performance shadow blur technique
-      this.drawNaturalGlow(this.currentWeekCoord.x, this.currentWeekCoord.y, this.cellSize, alpha);
+      this.drawNaturalGlow(this.currentWeekCoord.x, this.currentWeekCoord.y, alpha);
     }
 
     // HIGH-PERFORMANCE METHOD: Create natural glow using shadow blur technique
-    private drawNaturalGlow(x: number, y: number, size: number, alpha: number, customColor?: string) {
+    private drawNaturalGlow(x: number, y: number, alpha: number, customColor?: string) {
       // Account for the gap in positioning
       const gap = 1;
       const adjustedX = x + gap/2;
       const adjustedY = y + gap/2;
-      const adjustedSize = size - gap;
+      const adjustedSize = this.cellSize - gap;
+      const adjustedW = this.cellW - gap;
       
       this.ctx.save();
       
@@ -1106,13 +1078,13 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
       // Draw the glowing unit with shadow
       const cornerRadius = Math.max(1, Math.min(3, adjustedSize * 0.15));
       this.ctx.fillStyle = glowColor;
-      this.drawRoundedRect(adjustedX, adjustedY, adjustedSize, adjustedSize, cornerRadius);
+      this.drawRoundedRect(adjustedX, adjustedY, adjustedW, adjustedSize, cornerRadius);
       
       this.ctx.restore();
       
       // Method 2: Additional subtle radial gradient for enhanced effect
       this.ctx.save();
-      const centerX = adjustedX + adjustedSize / 2;
+      const centerX = adjustedX + adjustedW / 2;
       const centerY = adjustedY + adjustedSize / 2;
       const glowRadius = adjustedSize * 1.6;
       
@@ -1134,7 +1106,7 @@ const PHASE_BOUNDARIES: PhaseConfig[] = [
       this.drawRoundedRect(
         adjustedX - glowOffset, 
         adjustedY - glowOffset, 
-        adjustedSize + glowOffset * 2, 
+        adjustedW + glowOffset * 2, 
         adjustedSize + glowOffset * 2, 
         cornerRadius + glowOffset
       );

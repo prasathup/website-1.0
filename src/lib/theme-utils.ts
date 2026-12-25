@@ -2,7 +2,7 @@
  * Theme utility functions for Safari-compatible theme management
  * 
  * These utilities handle:
- * - Theme preference detection (localStorage + OS preference)
+ * - Theme preference detection (localStorage, dark by default)
  * - Safari meta tag updates (with clone+replace workaround)
  * - Theme application (classes and attributes)
  * 
@@ -19,18 +19,14 @@ export const THEME_COLORS = {
 } as const;
 
 /**
- * Get theme preference from localStorage or OS preference
+ * Get theme preference: a saved choice, otherwise dark
  * Used across multiple script contexts (head, body, theme toggle)
  */
 export function getThemePreference(): boolean {
 	if (typeof window === 'undefined') return false;
 	
-	const saved = localStorage.getItem('theme');
-	if (saved === 'dark') return true;
-	if (saved === 'light') return false;
-	
-	// Fallback to OS preference
-	return window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+	// Dark unless the visitor chose light
+	return localStorage.getItem('theme') !== 'light';
 }
 
 /**

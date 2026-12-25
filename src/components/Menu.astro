@@ -32,6 +32,8 @@ const normalizePathname = (path: string) => {
   return path;
 };
 const pathname = normalizePathname(rawPathname);
+// Cloudflare sends /notes on to /notes/, a round trip on every click; the dev server knows only /notes
+const hrefFor = (path: string) => (import.meta.env.PROD && path !== '/' ? `${path}/` : path);
 const isBioPage = pathname === '/' || pathname === '/bio';
 
 // Define explicit color values (darker tones for better readability)
@@ -76,14 +78,14 @@ const colorValues = [
           return (
             <li class="menu-item list-none flex-shrink-0 flex flex-col items-center mx-1 relative">
               <a 
-                href={item.href} 
+                href={hrefFor(item.href)} 
                 class="group relative flex flex-col items-center justify-center gap-0 touch-manipulation"
                 style="width: 2.25rem; height: 2.25rem; -webkit-tap-highlight-color: transparent;"
                 aria-label={item.name}
               >
                 <span 
                     class={`menu-icon material-symbols-outlined ${textClass} ${isActive ? 'active' : ''} relative z-10`}
-                    style={`font-size: 1.25rem; font-variation-settings: 'FILL' 1, 'wght' 600; color: ${iconHexColor}; --icon-color-rgb: ${iconHexColor.replace('#', '').match(/.{2}/g)?.map(hex => parseInt(hex, 16)).join(', ')};`}
+                    style={`font-size: 1.25rem; font-variation-settings: 'FILL' 1, 'wght' 600; color: ${iconHexColor}; --icon-color-rgb: ${iconHexColor.replace('#', '').match(/.{2}/g)?.map(hex => parseInt(hex, 16)).join(', ')}; --drawn-icon: var(--drawn-icon-${item.name.toLowerCase()});`}
                 >
                   {item.icon}
                 </span>
@@ -110,6 +112,40 @@ const colorValues = [
   </nav>
   </div>
 </div>
+
+{/*
+  The menu rests at a quarter of its strength and is clear under the pointer. After a click in it the next page
+  used to start at a quarter again, so the icons went dark for half a second. Now the next page starts clear.
+*/}
+<script is:inline>
+  (function() {
+    try {
+      var area = document.querySelector('.menu-glow-safe-area');
+      var clicked = Number(sessionStorage.getItem('menu-clicked'));
+      sessionStorage.removeItem('menu-clicked');
+      if (Date.now() - clicked < 10000) {
+        area.classList.add('menu-visible', 'menu-carried');
+        // From the first word of the pointer on, the usual rules know where it is. Not before the dissolve is over:
+        // until then Chrome says that the pointer has left everything, wherever it is.
+        var listen = function() {
+          document.addEventListener('mouseover', function(event) {
+            area.classList.remove('menu-carried');
+            if (!event.target.closest('.menu-container')) area.classList.remove('menu-visible');
+          }, { once: true });
+        };
+        if ('onpagereveal' in window) window.addEventListener('pagereveal', function(event) {
+          if (event.viewTransition) event.viewTransition.finished.then(listen, listen);
+          else listen();
+        }, { once: true });
+        else listen();
+      }
+      area.addEventListener('click', function(event) {
+        if (!event.target.closest('a') || event.metaKey || event.ctrlKey || event.shiftKey) return;
+        if (area.classList.contains('menu-visible') && matchMedia('(hover: hover)').matches) sessionStorage.setItem('menu-clicked', String(Date.now()));
+      }, true);
+    } catch (_) {}
+  })();
+</script>
 
 {/* Material Icons - preload with display=swap for better performance */}
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,1,0&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
@@ -315,6 +351,11 @@ const colorValues = [
     .menu-icon {
       font-size: 1.5rem !important;
     }
+
+    /* The icons are larger here, so their names start lower */
+    .menu-item .menu-label {
+      top: 48px;
+    }
     
     .menu-container {
       overflow: visible;
@@ -413,8 +454,14 @@ const colorValues = [
     box-shadow: 0 6px 16px rgba(var(--icon-color-rgb, 100, 100, 100), 0.4);
   }
   
-  .menu-wrapper:not(:hover) .menu-icon.active {
+  .menu-glow-safe-area:not(.menu-carried) .menu-wrapper:not(:hover) .menu-icon.active {
     opacity: 0.5;
+  }
+
+  /* Just after a click in the menu: the icon under the pointer looks pointed at before the browser says so */
+  .menu-carried .menu-icon.active {
+    transform: scale(1.2) translateZ(0);
+    box-shadow: 0 10px 24px rgba(var(--icon-color-rgb, 100, 100, 100), 0.7);
   }
 
   .group:hover .menu-icon.active {
@@ -653,6 +700,7 @@ const colorValues = [
       });
       
       element.addEventListener('mouseleave', (e) => {
+        if (menuGlowArea.classList.contains('menu-carried')) return; // one page is dissolving into the next
         const mouseEvent = e as MouseEvent;
         const relatedTarget = mouseEvent.relatedTarget as HTMLElement | null;
         if (relatedTarget && (

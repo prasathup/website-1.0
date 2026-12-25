@@ -274,8 +274,35 @@ export class ThreeRenderer {
 		orb.material.uniforms['hasMap']!.value = 1.0;
 	}
 
+	/** Put the small still back on a closed orb. Frees its full-size picture or its video. */
+	showStill(bodyId: number, canvas: HTMLCanvasElement, aspect: number): void {
+		const orb = this.orbs.find((o) => o.bodyId === bodyId);
+		if (!orb) return;
+		if (this.activeVideo?.id === bodyId) this.clearFocusVideo();
+		orb.mediaTier = 'ghost';
+		this.applyMediaBitmap(bodyId, canvas, 'mid', aspect);
+	}
+
+	/** True once a closed orb is back to its dreamy field look, so a smaller picture can't be noticed. */
+	hasSettled(bodyId: number): boolean {
+		const orb = this.orbs.find((o) => o.bodyId === bodyId);
+		return !orb || orb.focusProgress < 0.05;
+	}
+
+	pauseFocusVideo(): void {
+		this.activeVideo?.video.pause();
+	}
+
+	resumeFocusVideo(): void {
+		const active = this.activeVideo;
+		if (active && active.id === this.centeredIndex) void active.video.play().catch(() => {});
+	}
+
+	isContextLost(): boolean {
+		return this.renderer.getContext().isContextLost();
+	}
+
 	async applyFocusVideo(bodyId: number, item: MemoryMediaItem): Promise<void> {
-		this.clearFocusVideo();
 		const orb = this.orbs.find((o) => o.bodyId === bodyId);
 		if (!orb) return;
 
@@ -305,6 +332,14 @@ export class ThreeRenderer {
 			video.addEventListener('error', onErr, { once: true });
 			video.load();
 		});
+
+		// Closed while it was loading: don't start a video nobody opened.
+		if (this.centeredIndex !== bodyId) {
+			video.removeAttribute('src');
+			video.load();
+			return;
+		}
+		this.clearFocusVideo();
 
 		void video.play().catch(() => {});
 		const tex = new THREE.VideoTexture(video);
@@ -337,7 +372,8 @@ export class ThreeRenderer {
 		this.activeVideo = null;
 		const orb = this.orbs.find((o) => o.bodyId === id);
 		if (orb && orb.mediaTier === 'focus') {
-			orb.mediaTier = 'mid';
+			// Empty, so it counts as 'ghost': the next pass then loads its still again.
+			orb.mediaTier = 'ghost';
 			orb.mediaTexture = null;
 			orb.material.uniforms['map']!.value = this.placeholderTexture;
 			orb.material.uniforms['hasMap']!.value = 0.0;

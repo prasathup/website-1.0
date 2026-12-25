@@ -1,0 +1,216 @@
+---
+/*
+ * Paint button: choose the look (old or new) and the paper.
+ * The papers are the colours the pages already have; "Own" leaves each page its own.
+ * Layout.astro puts both choices on <html> (data-look, data-paper) before the first paint.
+ */
+const papers = [
+	['', 'Each page its own'],
+	['cream', 'Cream'],
+	['sand', 'Sand'],
+	['mist', 'Mist'],
+	['lilac', 'Lilac'],
+	['blush', 'Blush'],
+];
+---
+<div id="paint">
+	<button id="paint-toggle" type="button" aria-label="Look and paper" title="Look and paper" aria-expanded="false" aria-controls="paint-panel">
+		<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+			<path d="M12 3.2c-5 0-8.8 3.7-8.8 8.5 0 5 3.9 9.1 8.7 9.1 1.4 0 2.1-.9 2.1-1.9 0-1.3-1-1.7-1-2.9 0-1.1.9-1.8 2-1.8h2.3c2 0 3.5-1.5 3.5-3.7 0-4.3-3.9-7.3-8.8-7.3z" />
+			<g stroke="none">
+				<circle cx="7.3" cy="12.2" r="1.35" fill="var(--rainbow-bio)" />
+				<circle cx="9.3" cy="8" r="1.35" fill="var(--rainbow-projects)" />
+				<circle cx="13.7" cy="7" r="1.35" fill="var(--rainbow-journey)" />
+				<circle cx="17.2" cy="10" r="1.35" fill="var(--rainbow-notes)" />
+			</g>
+		</svg>
+	</button>
+	<div id="paint-panel" role="group" aria-label="Look and paper" hidden>
+		<div class="looks" role="group" aria-label="Look">
+			<button type="button" data-set-look="classic">Old</button>
+			<button type="button" data-set-look="graphite">New</button>
+		</div>
+		<div class="papers" role="group" aria-label="Paper">
+			{papers.map(([paper, name]) => (
+				<button type="button" data-set-paper={paper} aria-label={name} title={name}></button>
+			))}
+		</div>
+	</div>
+</div>
+
+<script>
+	const root = document.documentElement;
+	const toggle = document.getElementById('paint-toggle');
+	const panel = document.getElementById('paint-panel');
+
+	const remember = (key: string, value: string) => {
+		try {
+			if (value) localStorage.setItem(key, value);
+			else localStorage.removeItem(key);
+		} catch { /* private window: the choice lasts for this page */ }
+	};
+
+	if (toggle && panel) {
+		const looks = [...panel.querySelectorAll<HTMLElement>('[data-set-look]')];
+		const papers = [...panel.querySelectorAll<HTMLElement>('[data-set-paper]')];
+
+		const mark = () => {
+			const look = root.dataset['look'] === 'graphite' ? 'graphite' : 'classic';
+			looks.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset['setLook'] === look)));
+			papers.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset['setPaper'] === (root.dataset['paper'] ?? ''))));
+		};
+		const show = (open: boolean) => {
+			panel.hidden = !open;
+			toggle.setAttribute('aria-expanded', String(open));
+			if (open) mark();
+		};
+
+		toggle.addEventListener('click', () => show(panel.hidden));
+		document.addEventListener('pointerdown', (e) => {
+			if (!panel.hidden && !(e.target as Element).closest('#paint')) show(false);
+		});
+		document.addEventListener('keydown', (e) => {
+			if (e.key !== 'Escape' || panel.hidden) return;
+			show(false);
+			toggle.focus();
+		});
+
+		papers.forEach((b) => b.addEventListener('click', () => {
+			const paper = b.dataset['setPaper'] ?? '';
+			if (paper) root.dataset['paper'] = paper;
+			else delete root.dataset['paper'];
+			remember('paper', paper);
+			(window as unknown as { updateThemeColorMeta?: (dark: boolean) => void }).updateThemeColorMeta?.(root.classList.contains('dark'));
+			mark();
+		}));
+
+		looks.forEach((b) => b.addEventListener('click', () => {
+			if (b.getAttribute('aria-pressed') === 'true') return;
+			remember('look', b.dataset['setLook'] ?? '');
+			// The two looks draw the endosome differently, so start the page again.
+			const url = new URL(location.href);
+			url.searchParams.delete('look');
+			if (url.href === location.href) location.reload();
+			else location.replace(url.href);
+		}));
+	}
+</script>
+
+<style is:global>
+	/* ----- Paper: one colour for every page, light and dark ----- */
+	html[data-paper="cream"] { --paper: #FCFAF5; --paper-rgb: 252, 250, 245; --paper-tint: var(--rainbow-projects); }
+	html[data-paper="sand"] { --paper: #F9F6EE; --paper-rgb: 249, 246, 238; --paper-tint: #e68a50; }
+	html[data-paper="mist"] { --paper: #EFF7FA; --paper-rgb: 239, 247, 250; --paper-tint: var(--rainbow-journey); }
+	html[data-paper="lilac"] { --paper: #F5EFFB; --paper-rgb: 245, 239, 251; --paper-tint: var(--rainbow-notes); }
+	html[data-paper="blush"] { --paper: #FAF0F7; --paper-rgb: 250, 240, 247; --paper-tint: var(--rainbow-lab); }
+	html[data-paper],
+	html[data-paper] body[data-page] {
+		--current-bg-light: var(--paper);
+		--bg-opacity-light: var(--paper-rgb);
+		--current-bg-dark: color-mix(in srgb, var(--paper-tint) 6%, #0b0d14);
+		--current-bg-dark-gradient: linear-gradient(135deg,
+			color-mix(in srgb, var(--paper-tint) 7%, #0d0f17),
+			color-mix(in srgb, var(--paper-tint) 6%, #0f111a),
+			color-mix(in srgb, var(--paper-tint) 4%, #090b11));
+	}
+	html[data-paper]:not(.dark) body[data-page] { background-color: var(--paper); }
+
+	/* ----- Button, next to the light and dark one ----- */
+	#paint {
+		position: fixed;
+		top: 0.5rem;
+		right: 2.75rem;
+		z-index: var(--z-toggle);
+		font-size: 0.8rem;
+		line-height: 1.2;
+		color: var(--text-secondary);
+	}
+	#paint button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+	#paint-toggle {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 1.75rem;
+		height: 1.75rem;
+		padding: 0;
+		border: 1px solid rgb(128 128 128 / 0.3);
+		border-radius: 50%;
+		opacity: 0.4;
+		transition: opacity 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+	}
+	/* Same backing as the light and dark button, so it stays visible over pictures */
+	#paint-toggle { background: rgb(255 255 255 / 0.95); }
+	html.dark #paint-toggle { background: rgb(0 0 0 / 0.85); }
+	#paint-toggle:is(:hover, :focus-visible, [aria-expanded="true"]) { opacity: 1; }
+
+	#paint-panel {
+		position: absolute;
+		top: calc(100% + 0.5rem);
+		right: -2.25rem;
+		display: flex;
+		align-items: center;
+		gap: 0.7rem;
+		height: 2.5rem;
+		padding: 0 0.8rem 0 0.4rem;
+		border: 1px solid rgb(128 128 128 / 0.22);
+		border-radius: 99px;
+		background: var(--current-bg-light);
+		box-shadow: 0 6px 22px rgb(58 50 40 / 0.12);
+		animation: paint-in 0.22s ease-out;
+	}
+	html.dark #paint-panel { background: color-mix(in srgb, #fff 5%, var(--current-bg-dark)); box-shadow: 0 8px 28px rgb(0 0 0 / 0.45); }
+	#paint-panel[hidden] { display: none; }
+	#paint-panel .looks { display: flex; gap: 0.15rem; }
+	#paint-panel .looks button {
+		height: 1.7rem;
+		padding: 0 0.75rem;
+		border: 0;
+		border-radius: 99px;
+		background: none;
+		color: inherit;
+		font: inherit;
+		opacity: 0.7;
+	}
+	#paint-panel .looks button:hover { opacity: 1; }
+	#paint-panel .looks button[aria-pressed="true"] { background: rgb(128 128 128 / 0.16); color: var(--text-primary); opacity: 1; }
+	#paint-panel .papers { display: flex; gap: 0.55rem; padding-left: 0.8rem; border-left: 1px solid rgb(128 128 128 / 0.25); }
+	#paint-panel .papers button {
+		width: 1.35rem;
+		height: 1.35rem;
+		padding: 0;
+		border: 1px solid rgb(128 128 128 / 0.45);
+		border-radius: 50%;
+		background: var(--swatch);
+		outline-offset: 2px;
+	}
+	#paint-panel .papers button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--current-bg-light), 0 0 0 3.5px var(--text-secondary); }
+	html.dark #paint-panel .papers button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--current-bg-dark), 0 0 0 3.5px var(--text-secondary); }
+	/* The papers differ by a whisper, so the swatches are a little stronger than the papers */
+	[data-set-paper=""] { --swatch: conic-gradient(#f6ecd2, #d3e8f0, #e2d2f4, #f4d5e8, #f6ecd2); }
+	[data-set-paper="cream"] { --swatch: #fcf6e6; }
+	[data-set-paper="sand"] { --swatch: #f0e4c6; }
+	[data-set-paper="mist"] { --swatch: #d3e8f0; }
+	[data-set-paper="lilac"] { --swatch: #e2d2f4; }
+	[data-set-paper="blush"] { --swatch: #f4d5e8; }
+	html.dark [data-set-paper] { filter: brightness(0.62) saturate(1.5); }
+
+	@keyframes paint-in { from { opacity: 0; transform: translateY(-4px); } }
+
+	/* On phones the two buttons mirror each other: paint on the left, light and dark on the right (global.css) */
+	@media (max-width: 767px) {
+		#paint { top: auto; right: auto; left: 0.5rem; bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)); }
+		#paint-toggle { width: 2rem; height: 2rem; }
+		#paint-panel { top: auto; bottom: calc(100% + 0.5rem); right: auto; left: 0; }
+	}
+	@media (max-width: 768px) and (orientation: landscape) {
+		#paint { top: 0.25rem; right: auto; left: 0.25rem; bottom: auto; }
+		#paint-toggle { width: 1.5rem; height: 1.5rem; }
+		#paint-panel { top: calc(100% + 0.5rem); bottom: auto; right: auto; left: 0; }
+	}
+	@media (max-width: 350px) {
+		#paint-panel { gap: 0.4rem; }
+		#paint-panel .papers { gap: 0.4rem; padding-left: 0.5rem; }
+	}
+	@media (hover: none) { #paint-toggle { opacity: 1; } }
+	@media print { #paint { display: none; } }
+</style>

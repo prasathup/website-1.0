@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 /**
  * Generate thumb / mid / focus WebP derivatives for memory stills.
- * Videos: skip video encode; derive thumb/mid from poster if present.
+ * Videos: skip video encode; derive thumb/mid from the poster, or else from the first frame.
  *
- * Usage: node scripts/generate-memory-lod.mjs
- * Requires ImageMagick (`magick`) on PATH — no new npm deps.
+ * Usage: node scripts/generate-memory-lod.mjs [--missing]
+ *   --missing  make only the files that don't exist yet
+ * Requires ImageMagick (`magick`) on PATH, and `ffmpeg` for videos without a poster — no new npm deps.
  */
-import { mkdir, readdir, access } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, access, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, basename, extname } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 const root = join(fileURLToPath(new URL('..', import.meta.url)));
 const srcDir = join(root, 'public/media/Memories');
 const lodRoot = join(srcDir, 'lod');
+
+const onlyMissing = process.argv.includes('--missing');
 
 const TIERS = {
 	thumb: 256,
@@ -41,6 +45,7 @@ async function exists(p) {
 }
 
 async function encodeTier(input, outPath, size) {
+	if (onlyMissing && (await exists(outPath))) return;
 	await mkdir(join(outPath, '..'), { recursive: true });
 	await run('magick', [
 		input,
@@ -71,7 +76,7 @@ async function main() {
 		}
 
 		if (VIDEO_EXT.has(ext)) {
-			// Prefer matching poster naming if present; else skip still LODs
+			// Prefer matching poster naming if present; else use the first frame
 			const posterCandidates = [
 				join(srcDir, `${base}-poster.jpg`),
 				join(srcDir, `${base}.poster.jpg`),
@@ -84,11 +89,17 @@ async function main() {
 					break;
 				}
 			}
-			if (!poster) continue;
+			let frameDir = null;
+			if (!poster) {
+				frameDir = await mkdtemp(join(tmpdir(), 'memory-lod-'));
+				poster = join(frameDir, 'frame.png');
+				await run('ffmpeg', ['-v', 'error', '-i', input, '-frames:v', '1', poster]);
+			}
 			for (const tier of ['thumb', 'mid']) {
 				const out = join(lodRoot, tier, `${base}.webp`);
 				await encodeTier(poster, out, TIERS[tier]);
 			}
+			if (frameDir) await rm(frameDir, { recursive: true });
 			done++;
 		}
 	}

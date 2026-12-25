@@ -6,7 +6,7 @@ import {
 	scoreLodPriority,
 	type DeviceBudgets
 } from '../lib/memories/budgets';
-import { AssetLoader } from '../lib/memories/assetLoader';
+import { AssetLoader, type LoadedAsset } from '../lib/memories/assetLoader';
 import { CameraControls } from '../lib/memories/cameraControls';
 import { CINEMATIC_DEFAULT_DOLLY, fovForDolly, lookAtZForDolly } from '../lib/memories/cinematicCamera';
 import { LandscapeBg } from '../lib/memories/landscapeBg';
@@ -46,6 +46,10 @@ let mediaItems: MemoryMediaItem[] = [];
 let initialPositions: InitialPosition[] = [];
 let budgets: DeviceBudgets = getDeviceBudgets(1200);
 let interactionBoost = new Map<number, number>();
+/** Full-size pictures now in memory, by sphere. Only the open one and those still closing. */
+const fullPictures = new Map<number, LoadedAsset>();
+/** Closed spheres that still show their full-size picture or video while they shrink back. */
+const closing = new Set<number>();
 let landscapeArmed = false;
 let thumbsStarted = false;
 let lastFrameTime = 0;
@@ -104,6 +108,8 @@ const destroy = () => {
 	landscapeArmed = false;
 	thumbsStarted = false;
 	interactionBoost.clear();
+	fullPictures.clear();
+	closing.clear();
 };
 
 const convertToBodies = (viewport: { width: number; height: number }): SphereBody[] => {
@@ -278,6 +284,37 @@ const startThumbWave = () => {
 	armLandscape();
 };
 
+const requestStill = (index: number) => {
+	const item = mediaItems[index];
+	const url = item && mediaUrlForTier(item, 'mid');
+	if (!url || !assetLoader) return Promise.resolve(null);
+	return assetLoader.request({ id: index, url, tier: 'mid', priority: 1e5 });
+};
+
+/** Full-size pictures take about 24 MB each, so don't wait for the browser to clean them up. */
+const freeFullPicture = (index: number, asset = fullPictures.get(index)) => {
+	fullPictures.delete(index);
+	const item = mediaItems[index];
+	if (!asset || (item && asset.url === mediaUrlForTier(item, 'mid'))) return;
+	assetLoader?.release(asset.url);
+	asset.canvas.width = 0;
+	asset.canvas.height = 0;
+};
+
+/** Once a closed sphere has shrunk back, swap its full-size picture or video for the small still. */
+const settleClosedSpheres = () => {
+	for (const index of closing) {
+		if (!renderer?.hasSettled(index)) continue;
+		closing.delete(index);
+		void requestStill(index).then((still) => {
+			// Opened again, or closed again since: that round takes care of it.
+			if (!still || !renderer || centerIdx === index || closing.has(index)) return;
+			renderer.showStill(index, still.canvas, still.aspect);
+			freeFullPicture(index);
+		});
+	}
+};
+
 const animate = (now: number) => {
 	const viewport = getViewport();
 	sphereSystem.updateViewport(viewport);
@@ -287,6 +324,7 @@ const animate = (now: number) => {
 	renderer?.setCameraState(cam);
 	const bodies = sphereSystem.step(dtSec);
 	renderer?.update(bodies, centerIdx, dtSec);
+	if (closing.size) settleClosedSpheres();
 	animationFrameId = requestAnimationFrame(animate);
 };
 
@@ -298,6 +336,7 @@ const startAnimation = () => {
 
 const centerSphere = async (index: number) => {
 	centerIdx = index;
+	closing.delete(index);
 	interactionBoost.set(index, 4);
 	const cam = cameraControls.getState();
 	// Stage at current look-at — keep dolly/pan frozen (no resetPan snap).
@@ -323,14 +362,8 @@ const centerSphere = async (index: number) => {
 		try {
 			await renderer.applyFocusVideo(index, item);
 		} catch {
-			const url = mediaUrlForTier(item, 'mid') ?? item.poster ?? item.src;
-			const asset = await assetLoader?.request({
-				id: index,
-				url,
-				tier: 'mid',
-				priority: 1e6
-			});
-			if (asset) renderer.applyMediaBitmap(index, asset.canvas, 'mid', asset.aspect);
+			const still = await requestStill(index);
+			if (still) renderer?.showStill(index, still.canvas, still.aspect);
 		}
 	} else {
 		// Center-stage uses the full master still (not the compressed focus LOD).
@@ -341,7 +374,14 @@ const centerSphere = async (index: number) => {
 			tier: 'focus',
 			priority: 1e6
 		});
-		if (asset) renderer.applyMediaBitmap(index, asset.canvas, 'focus', asset.aspect);
+		if (!asset || !renderer) return;
+		if (centerIdx !== index) {
+			// Closed while it was loading. If the sphere already shows it, closing it frees it.
+			if (!fullPictures.has(index)) freeFullPicture(index, asset);
+			return;
+		}
+		fullPictures.set(index, asset);
+		renderer.applyMediaBitmap(index, asset.canvas, 'focus', asset.aspect);
 	}
 };
 
@@ -351,8 +391,10 @@ const releaseCenterSphere = () => {
 	sphereSystem.releaseBody(released);
 	renderer?.endCenterGlass(released);
 	renderer?.clearCenter(released);
-	renderer?.clearFocusVideo();
+	renderer?.pauseFocusVideo();
 	centerIdx = null;
+	closing.add(released);
+	void requestStill(released); // ready by the time the sphere has shrunk back
 	cameraControls.setFrozen(false);
 	document.querySelector(pageSelector)?.classList.remove('has-centered-sphere');
 	scheduleLodPass();
@@ -478,4 +520,17 @@ if (document.readyState === 'loading') {
 document.addEventListener('astro:page-load', pageLoadHandler);
 document.addEventListener('astro:before-swap', destroy);
 window.addEventListener('resize', handleResize);
-window.addEventListener('beforeunload', destroy);
+// The browser may keep this page to show it again on Back. Then leave the scene as it is.
+window.addEventListener('pagehide', (event) => {
+	if (!event.persisted) destroy();
+});
+window.addEventListener('pageshow', (event) => {
+	if (!event.persisted) return;
+	if (!renderer || renderer.isContextLost()) {
+		void initSpheres();
+		return;
+	}
+	handleResize();
+	startAnimation();
+	renderer.resumeFocusVideo();
+});

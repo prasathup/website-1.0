@@ -1,8 +1,11 @@
 ---
 // Import global styles for Tailwind
 import '../styles/global.css'; 
+import '../styles/graphite.css';
+import pencilUrl from '../styles/pencil.css?url';
 // Import the Menu component
 import Menu from '../components/Menu.astro';
+import PaintMenu from '../components/PaintMenu.astro';
 // Import the ClientRouter component (ViewTransitions was renamed in Astro 5.0)
 // Removed ClientRouter to avoid SPA overhead; use native navigation
 // Import BackgroundImages component
@@ -19,7 +22,9 @@ export interface Props {
 
 const { title, description = "A personal website ", pageName = "index", hideMenu: propHideMenu } = Astro.props;
 // Avoid SSR cookie access to keep pages fully prerenderable; client applies theme
-const initialHtmlClass = '';
+// A first visit is dark, in the New look; the first script in the head puts a saved choice in its place
+const initialHtmlClass = 'dark';
+const initialLook = 'graphite';
 
 // Normalize trailing slash to match prod (main branch behavior)
 function normalizePath(path: string) {
@@ -45,6 +50,9 @@ function getActiveMenuIndex(path: string) {
 
 
 
+// The page's own light paper. SYNC: --*-bg-light in global.css
+const firstPaper = ({ projects: '#F9F6EE', journey: '#EFF7FA', notes: '#F5EFFB', lab: '#FAF0F7' } as Record<string, string>)[pageName] ?? '#FCFAF5';
+
 const activeMenuIndex = getActiveMenuIndex(Astro.url.pathname);
 
 // Get path for menu display logic and theme control
@@ -59,55 +67,43 @@ const hideMenu = propHideMenu ?? isBioPage; // Use prop if provided, else defaul
 const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null;
 ---
 <!doctype html>
-<html lang="en" class={initialHtmlClass}>
+<html lang="en" class={initialHtmlClass} data-look={initialLook}>
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		
 		<!-- iOS Safari Status Bar: Single dynamic meta (no media query) - blocking script sets initial value -->
-		<meta name="theme-color" content="#fbf4e8" id="theme-color-meta">
+		<!-- No colour here: a browser that tints its window with it would show this one first on every page -->
+		<meta name="theme-color" id="theme-color-meta">
 		<!-- Status bar style: black-translucent (never 'default' - forces white background) -->
 		<meta name="apple-mobile-web-app-capable" content="yes">
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" id="status-bar-style-meta">
 		
-		<!-- Blocking style: Set shim color before paint (runs during HTML parsing) -->
-		<style is:inline>
-			#status-bar-shim { background-color: #fbf4e8; }
-			@media (prefers-color-scheme: dark) {
-				#status-bar-shim { background-color: #0b0d14; }
-			}
-		</style>
-		
-		<!-- Update meta tag synchronously in head to prevent white status bar flash -->
-		<script is:inline>
+		<!-- Theme, before anything is painted: the paper itself, then the class every other rule looks at.
+		     Until 2026-12 the class waited for the body, so on a slow connection a light page showed and faded to dark. -->
+		<style is:inline set:html={`html, #status-bar-shim { background-color: ${firstPaper}; } html.dark, html.dark #status-bar-shim { background-color: #0b0d14; }`}></style>
+		<script is:inline define:vars={{ pageName }}>
 			(function() {
-				try {
-					// Inline utilities for blocking script (runs before main script)
-					// SYNC: Matches global.css --current-bg-light and --current-bg-dark
-					var THEME_COLORS = { light: '#fbf4e8', dark: '#0b0d14' };
-					function getThemePreference() {
-						var saved = localStorage.getItem('theme');
-						if (saved === 'dark') return true;
-						if (saved !== 'light') {
-							return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-						}
-						return false;
-					}
-					function updateMetaTagSafari(metaId, content) {
-						var meta = document.getElementById(metaId);
-						if (!meta) return;
-						meta.setAttribute('content', content);
-						var clone = meta.cloneNode(true);
-						clone.setAttribute('content', content);
-						meta.parentNode.replaceChild(clone, meta);
-					}
-					
-					var isDark = getThemePreference();
-					var color = isDark ? THEME_COLORS.dark : THEME_COLORS.light;
-					// CRITICAL: Safari reads meta during navigation - must set before paint
-					updateMetaTagSafari('theme-color-meta', color);
-					updateMetaTagSafari('status-bar-style-meta', 'black-translucent');
-				} catch(e) {}
+				// SYNC: THEME_COLORS matches global.css --current-bg-light and --current-bg-dark
+				var THEME_COLORS = window.THEME_COLORS = { light: '#fbf4e8', dark: '#0b0d14' };
+				var PAGE_COLORS = window.PAGE_COLORS = {
+					'page-bio': { light: '#e0d8c5', dark: '#0d0f1c' },
+					'page-projects': { light: '#e6e0d0', dark: '#1f1e36' },
+					'page-journey': { light: '#dde4e6', dark: '#1a2530' },
+					'page-notes': { light: '#e6e0e6', dark: '#251a30' },
+					'page-lab': { light: '#e6dde0', dark: '#301a25' }
+				};
+				// Dark unless the visitor chose light
+				window.getThemePreference = function() {
+					try { return localStorage.getItem('theme') !== 'light'; } catch (_) { return true; }
+				};
+				var isDark = window.getThemePreference();
+				var html = document.documentElement;
+				html.classList.toggle('dark', isDark);
+				html.style.colorScheme = isDark ? 'dark' : 'light';
+				// Safari reads this while it changes pages, and tints its window with it
+				var color = (PAGE_COLORS['page-' + pageName] || THEME_COLORS)[isDark ? 'dark' : 'light'];
+				document.getElementById('theme-color-meta').setAttribute('content', color);
 			})();
 		</script>
 		
@@ -150,39 +146,61 @@ const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
 		<link rel="shortcut icon" type="image/x-icon" href="/icon-v1.ico?v=2025-02" />
 		<!-- Web manifest for better icon recognition by crawlers -->
 		<link rel="manifest" href="/site.webmanifest?v=2025-01" />
-		<!-- Self-hosted Ubuntu fonts (see src/styles/global.css) - preload the two most critical faces -->
-		<link rel="preload" as="font" href="/fonts/ubuntu-400-latin.woff2" type="font/woff2" crossorigin>
-		<link rel="preload" as="font" href="/fonts/ubuntu-mono-700-latin.woff2" type="font/woff2" crossorigin>
 		<!-- Material Icons for menu with integrity check -->
 		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,1,0">
 		
 		<title>{title}</title>
 		
+		<!-- Look: set before paint. `?look=graphite` or `?look=classic` picks one and remembers it. -->
+		<script is:inline define:vars={{ isHomePage, pencilUrl }}>
+			(function() {
+				try {
+					var query = new URLSearchParams(location.search);
+					var asked = query.get('look');
+					if (asked === 'graphite' || asked === 'classic') localStorage.setItem('look', asked);
+					var look = localStorage.getItem('look') === 'classic' ? 'classic' : 'graphite'; // the New look unless the visitor chose the Old one
+					document.documentElement.dataset.look = look;
+					// Each look brings only its own fonts; the New one also its drawings. Written into the page, so nothing
+					// is painted without them, and titles do not change letters just after the page appears.
+					var fonts = look === 'classic' ? ['ubuntu-400', 'ubuntu-mono-700'].concat(isHomePage ? [] : 'ubuntu-700') : ['tilt-neon-plus-400', 'tilt-neon-plus-600'];
+					document.write((look === 'classic' ? '' : '<link rel="stylesheet" href="' + pencilUrl + '">') + fonts.map(function(name) {
+						return '<link rel="preload" as="font" type="font/woff2" crossorigin href="/fonts/' + name + '-latin.woff2">';
+					}).join(''));
+
+					// Paper chosen in the paint menu; without one every page keeps its own colour
+					var paper = localStorage.getItem('paper');
+					if (/^(cream|sand|mist|lilac|blush)$/.test(paper)) document.documentElement.dataset.paper = paper;
+
+					// Trial opening (Opening.astro): `?intro=1` turns it on for this browser, `?intro=0` off.
+					// Shown once per visit, or every time while `?intro=1` is in the address.
+					var intro = query.get('intro');
+					if (intro === '1') localStorage.setItem('intro', '1');
+					if (intro === '0') localStorage.removeItem('intro');
+					if (isHomePage && localStorage.getItem('intro') === '1' && (intro === '1' || !sessionStorage.getItem('intro-seen'))) {
+						document.documentElement.dataset.intro = 'hold';
+					}
+				} catch (_) {}
+			})();
+		</script>
+
 		<!-- Prevent theme flash: SSR sets initial class; sync cookie/localStorage on client -->
 		<script is:inline>
 		(function() {
 			// Shared utility functions - exposed on window for cross-script access
 			// Updated to match global.css variables exactly
-			var THEME_COLORS = { light: '#fbf4e8', dark: '#0b0d14' };
-			var PAGE_COLORS = {
-				'page-bio': { light: '#e0d8c5', dark: '#0d0f1c' },
-				'page-projects': { light: '#e6e0d0', dark: '#1f1e36' },
-				'page-journey': { light: '#dde4e6', dark: '#1a2530' },
-				'page-notes': { light: '#e6e0e6', dark: '#251a30' },
-				'page-lab': { light: '#e6dde0', dark: '#301a25' }
-			};
-			
-			function getThemePreference() {
-				var saved = localStorage.getItem('theme');
-				if (saved === 'dark') return true;
-				if (saved === 'light') return false;
-				return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-			}
+			var THEME_COLORS = window.THEME_COLORS;
+			var PAGE_COLORS = window.PAGE_COLORS;
+			var getThemePreference = window.getThemePreference;
 			
 			// Safari workaround: tag replacement (not just attribute update)
 			function updateMetaTagSafari(metaId, content) {
 				var meta = document.getElementById(metaId);
 				if (!meta || !meta.parentNode) return; // Protected parentNode
+				// Chrome and its relatives follow the attribute; taking the tag out would leave their window without a colour for a moment
+				if (window.chrome) {
+					if (meta.getAttribute('content') !== content) meta.setAttribute('content', content);
+					return;
+				}
 				meta.setAttribute('content', content);
 				var clone = meta.cloneNode(true);
 				clone.setAttribute('content', content);
@@ -192,9 +210,9 @@ const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
 			function applyTheme(isDark) {
 				var html = document.documentElement;
 				var body = document.body;
-				if (!html || !body) return; // Added null check
 				html.classList.toggle('dark', isDark);
 				html.style.colorScheme = isDark ? 'dark' : 'light';
+				if (!body) return; // still in the head
 				body.classList.toggle('dark-mode', isDark);
 				body.setAttribute('data-theme', isDark ? 'dark' : 'light');
 			}
@@ -205,6 +223,7 @@ const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
 				var shimBottom = document.getElementById('status-bar-shim-bottom');
 				var html = document.documentElement;
 				var body = document.body;
+				if (!body) return; // too early; it runs again once the page is there
 				
 				var actualIsDark = html.classList.contains('dark');
 				if (isDark !== actualIsDark) isDark = actualIsDark;
@@ -218,6 +237,13 @@ const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
 						color = isDark ? PAGE_COLORS[cls].dark : PAGE_COLORS[cls].light;
 						break;
 					}
+				}
+
+				// A chosen paper is the same on every page
+				var paper = html.dataset.paper;
+				if (paper) {
+					var like = PAGE_COLORS[{ sand: 'page-projects', mist: 'page-journey', lilac: 'page-notes', blush: 'page-lab' }[paper]] || THEME_COLORS;
+					color = isDark ? like.dark : like.light;
 				}
 
 				// Priority: Theme color meta first (Safari reads during navigation)
@@ -238,20 +264,12 @@ const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
 			
 			// Expose utilities globally for cross-script access
 			window.updateThemeColorMeta = updateThemeColorMeta;
-			window.getThemePreference = getThemePreference;
 			window.updateMetaTagSafari = updateMetaTagSafari;
 			window.applyTheme = applyTheme;
-			window.THEME_COLORS = THEME_COLORS;
-			window.PAGE_COLORS = PAGE_COLORS;
 			
 			try {
 				var html = document.documentElement;
-				var initialDark = html.classList.contains('dark');
 				var useDark = getThemePreference();
-				// If no saved preference, check initial class state
-				if (!localStorage.getItem('theme') && initialDark) {
-					useDark = true;
-				}
 				
 				// Apply theme using shared function
 				applyTheme(useDark);
@@ -406,6 +424,8 @@ const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
 				/>
 			</svg>
 		</button>
+
+		<PaintMenu />
     
     {/* Header section with fixed height containing the menu - hide only on bio page, not on homepage */}
     <header class="header-container fixed top-0 left-0 right-0" id="header-container">
@@ -434,11 +454,6 @@ const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
 					// Use window utilities (exposed by main script)
 					const isDark = window.getThemePreference();
 					window.applyTheme(isDark);
-					
-					const savedTheme = localStorage.getItem('theme');
-					if (!savedTheme) {
-						localStorage.setItem('theme', isDark ? 'dark' : 'light');
-					}
 					
 					if (window.updateThemeColorMeta) {
 						window.updateThemeColorMeta(isDark);
@@ -548,34 +563,6 @@ const canonicalURL = Astro.site ? new URL(Astro.url.pathname, Astro.site) : null
 </html>
 
 <style>
-  /* Page view-transitions only during router navigations */
-  @media (prefers-reduced-motion: no-preference) {
-    html[data-router-view] { view-transition-name: router; }
-    ::view-transition-old(router),
-    ::view-transition-new(router) {
-      animation-duration: 0.12s;
-      animation-timing-function: ease-out;
-      animation-fill-mode: both;
-    }
-    ::view-transition-old(router) { animation-name: simple-fade-out; }
-    ::view-transition-new(router) { animation-name: simple-fade-in; }
-  }
-  
-  @keyframes simple-fade-out {
-    from { opacity: 1; }
-    to { opacity: 0; }
-  }
-  
-  @keyframes simple-fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  /* During router navigation, suppress body color/background transitions to avoid flash */
-  html[data-router-view] body,
-  html.page-nav body {
-    transition: none !important;
-  }
   html.page-nav .content-section,
   html.page-nav .media-card {
     opacity: 1 !important;

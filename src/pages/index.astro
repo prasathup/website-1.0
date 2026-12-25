@@ -2,11 +2,13 @@
 import Layout from '../layouts/Layout.astro';
 import EndosomeBackground from '../components/EndosomeBackground.astro';
 import EndosomeSketch from '../components/EndosomeSketchWebGPU.astro';
+import Opening from '../components/Opening.astro';
 import { Image } from 'astro:assets';
 import profilePic from '../assets/Profile_pic.jpg';
 ---
 
 <Layout title="Personal Website" pageName="home">
+	<Opening />
 	<!-- The .main-content class in Layout.astro now handles the safe area -->
     <div class="content-wrapper" tabindex="0">
         <!-- Scroll Proxy for CSS Snap and Layout -->
@@ -29,9 +31,6 @@ import profilePic from '../assets/Profile_pic.jpg';
             <div id="section-1" class="content-section">
 				<div class="bio-content flex flex-col items-center w-full">
 					<div class="oval-flow">
-						<div class="oval-carve carve-left" aria-hidden="true"></div>
-						<div class="oval-carve carve-right" aria-hidden="true"></div>
-						<div class="oval-spacer oval-spacer-top" aria-hidden="true"></div>
 						<div class="name-container">
 							<div class="title-wrapper">
 								<div class="hi-svg-container">
@@ -44,16 +43,12 @@ import profilePic from '../assets/Profile_pic.jpg';
 							</div>
 						</div>
 						<p class="bio-paragraph">Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.</p>
-						<div class="oval-spacer oval-spacer-bottom" aria-hidden="true"></div>
 					</div>
 				</div>
 			</div>
             <div id="section-2" class="content-section">
 				<div class="bio-content flex flex-col items-center w-full">
 					<div class="oval-flow">
-						<div class="oval-carve carve-left" aria-hidden="true"></div>
-						<div class="oval-carve carve-right" aria-hidden="true"></div>
-						<div class="oval-spacer oval-spacer-top" aria-hidden="true"></div>
 						<div class="name-container">
 							<div class="title-wrapper">
 								<h1 class="name-title">
@@ -63,7 +58,6 @@ import profilePic from '../assets/Profile_pic.jpg';
 							</div>
 						</div>
 						<p class="bio-paragraph">Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.</p>
-						<div class="oval-spacer oval-spacer-bottom" aria-hidden="true"></div>
 					</div>
 				</div>
 			</div>
@@ -71,9 +65,6 @@ import profilePic from '../assets/Profile_pic.jpg';
                 {/* flex-col only: desktop unwraps .oval-flow into title + body siblings */}
                 <div class="bio-content flex flex-col items-center w-full gap-8">
 					<div class="oval-flow">
-						<div class="oval-carve carve-left" aria-hidden="true"></div>
-						<div class="oval-carve carve-right" aria-hidden="true"></div>
-						<div class="oval-spacer oval-spacer-top" aria-hidden="true"></div>
 						<div class="name-container">
 							<div class="title-wrapper">
 								<h1 class="name-title">
@@ -83,16 +74,12 @@ import profilePic from '../assets/Profile_pic.jpg';
 							</div>
 						</div>
 						<p class="bio-paragraph">Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.</p>
-						<div class="oval-spacer oval-spacer-bottom" aria-hidden="true"></div>
 					</div>
                 </div>
             </div>
             <div id="section-4" class="content-section">
                 <div class="bio-content flex flex-col items-center w-full">
 					<div class="oval-flow">
-						<div class="oval-carve carve-left" aria-hidden="true"></div>
-						<div class="oval-carve carve-right" aria-hidden="true"></div>
-						<div class="oval-spacer oval-spacer-top" aria-hidden="true"></div>
 						<div class="name-container">
 							<div class="title-wrapper">
 								<h1 class="name-title">
@@ -102,7 +89,6 @@ import profilePic from '../assets/Profile_pic.jpg';
 							</div>
 						</div>
 						<p class="bio-paragraph">Nemo enim ipsam voluptatem quia voluptas sit aspernatur aut odit aut fugit, sed quia consequuntur magni dolores eos.</p>
-						<div class="oval-spacer oval-spacer-bottom" aria-hidden="true"></div>
 					</div>
                 </div>
             </div>
@@ -129,9 +115,6 @@ import profilePic from '../assets/Profile_pic.jpg';
             <div id="section-6" class="content-section">
                 <div class="bio-content flex flex-col items-center w-full">
 					<div class="oval-flow">
-						<div class="oval-carve carve-left" aria-hidden="true"></div>
-						<div class="oval-carve carve-right" aria-hidden="true"></div>
-						<div class="oval-spacer oval-spacer-top" aria-hidden="true"></div>
 						<div class="name-container">
 							<div class="title-wrapper">
 								<h1 class="name-title">
@@ -141,7 +124,6 @@ import profilePic from '../assets/Profile_pic.jpg';
 							</div>
 						</div>
 						<p class="bio-paragraph">Ut enim ad minima veniam, quis nostrum exercitationem ullam corporis suscipit laboriosam.</p>
-						<div class="oval-spacer oval-spacer-bottom" aria-hidden="true"></div>
 						<div class="social-links">
 							<div class="social-group">
 								<a href="https://www.youtube.com/" aria-label="YouTube" target="_blank" rel="noreferrer noopener">
@@ -163,16 +145,20 @@ import profilePic from '../assets/Profile_pic.jpg';
 
 <script>
     import {
+        innerScroller,
         lensNormDist,
         lensOpacity,
         nearestSectionIndex,
         snapCentersInScroller,
     } from '../lib/endosome-lens-scroll';
+    import { growthLimit, shapeTexts } from '../lib/oval-text';
+    import { layOutPhoto } from '../lib/photo-text';
+    import { fitText } from '../lib/text-fit';
 
     // CONTINUOUS SCROLL-LINKED LENS ENGINE
     // Focus driven by measured .snap-section positions (not index * clientHeight).
     // Must stay inside <Layout>: sibling scripts after </Layout> emit after </html>.
-    // Cache-bust marker 2026-07-30-win-scale-092: Windows bio text scale 0.85→0.92.
+    // Cache-bust marker 2026-12-24-shape: line breaks chosen from the measured oval.
 
     const TOTAL_SECTIONS = 6;
     let sections: HTMLElement[] = [];
@@ -185,65 +171,51 @@ import profilePic from '../assets/Profile_pic.jpg';
     let isReducedMotion = mediaQueryWarning.matches;
     let isMobileMode = false;
 
-    /**
-     * 1) Size carves to in-flow copy only (never taller — that lofted the text
-     *    inside a flex/abs-centered box).
-     * 2) Nudge so title→paragraph center matches the bubble center. The mobile
-     *    sketch tracks that same .wave-bubble-container rect (content_pos), so
-     *    this is the charcoal stroke center — not a divergent viewport mid.
-     */
-    function syncOvalCarveHeights() {
-        const narrowMobile =
-            window.matchMedia('(max-width: 900px)').matches &&
-            document.body.classList.contains('is-mobile');
-        const bubble = document.querySelector('.wave-bubble-container');
+    let laidOutFor = '';
+    let layoutRequest = 0;
 
-        document.querySelectorAll<HTMLElement>('.oval-flow').forEach((flow) => {
-            const carves = Array.from(flow.querySelectorAll<HTMLElement>('.oval-carve'));
-            flow.style.setProperty('--oval-nudge-y', '0px');
-
-            if (!narrowMobile || !carves.length) {
-                carves.forEach((c) => { c.style.height = ''; });
-                flow.style.height = '';
-                return;
-            }
-
-            const topEl = flow.querySelector('.oval-spacer-top') || flow.querySelector('.name-container');
-            const bottomEl = flow.querySelector('.oval-spacer-bottom') || flow.querySelector('.bio-paragraph');
-            const nameEl = flow.querySelector('.name-container');
-            const paraEl = flow.querySelector('.bio-paragraph');
-            const hasSocial = !!flow.querySelector('.social-links');
-            if (!topEl || !bottomEl || !nameEl || !paraEl) return;
-
-            const measureInFlow = () => {
-                const top = topEl.getBoundingClientRect().top;
-                const bottom = bottomEl.getBoundingClientRect().bottom;
-                return Math.max(8 * 16, Math.ceil(bottom - top + 2));
-            };
-
-            flow.style.height = '';
-            carves.forEach((c) => { c.style.height = '0px'; });
-            void flow.offsetHeight;
-            let h = Math.ceil(measureInFlow() * 1.2);
-            for (let i = 0; i < 5; i++) {
-                carves.forEach((c) => { c.style.height = `${h}px`; });
-                void flow.offsetHeight;
-                h = measureInFlow();
-            }
-            carves.forEach((c) => { c.style.height = `${h}px`; });
-            flow.style.setProperty('--oval-carve-h', `${h}px`);
-            if (!hasSocial) flow.style.height = `${h}px`;
-
-            if (bubble) {
-                const b = bubble.getBoundingClientRect();
-                const targetCy = b.top + b.height / 2;
-                const textCy =
-                    (nameEl.getBoundingClientRect().top + paraEl.getBoundingClientRect().bottom) / 2;
-                const nudge = Math.round(targetCy - textCy);
-                flow.style.setProperty('--oval-nudge-y', `${nudge}px`);
-            }
-        });
+    /** Line breaks and position of the texts. Skipped while nothing they depend on has changed. */
+    function layoutText() {
+        cancelAnimationFrame(layoutRequest);
+        layoutRequest = 0;
+        // Pinching in changes the reported window size on phones, but not the page.
+        if (!bubbleEl || (window.visualViewport?.scale ?? 1) > 1.01) return;
+        if (layoutKey() === laidOutFor) return;
+        shapeTexts();
+        layOutPhoto(growthLimit({ width: window.innerWidth, height: window.innerHeight }));
+        fitText();
+        laidOutFor = layoutKey(); // after it, because the layout sets letter sizes itself
     }
+
+    /** Everything the layout depends on. */
+    function layoutKey(): string {
+        if (!bubbleEl) return '';
+        return [
+            window.innerWidth,
+            window.innerHeight,
+            bubbleEl.offsetWidth,
+            bubbleEl.offsetHeight,
+            ...Array.from(bubbleEl.querySelectorAll<HTMLElement>('.bio-paragraph, .title-wrapper'), (el) => {
+                const style = getComputedStyle(el);
+                return `${style.fontFamily}${style.fontSize}${style.lineHeight}${el.classList.contains('title-wrapper') ? el.offsetWidth : ''}`;
+            }),
+            fontsLoaded,
+        ].join();
+    }
+
+    /** Several events can ask for it at once; it runs once, before the next picture. */
+    function requestLayout() {
+        if (!layoutRequest) layoutRequest = requestAnimationFrame(layoutText);
+    }
+
+    let fontsLoaded = 0;
+    document.fonts?.addEventListener?.('loadingdone', () => {
+        fontsLoaded++;
+        requestLayout();
+    });
+    // The look sets the typeface. A text-only zoom or a late font also changes the size of a title.
+    new MutationObserver(requestLayout).observe(document.documentElement, { attributeFilter: ['data-look', 'class'] });
+    const titleSizes = 'ResizeObserver' in window ? new ResizeObserver(requestLayout) : null;
 
     function getScrollY(): number {
         if (isMobileMode && scrollerEl) return scrollerEl.scrollTop;
@@ -261,8 +233,11 @@ import profilePic from '../assets/Profile_pic.jpg';
             return snapCentersInScroller(snapEls, viewportH, TOTAL_SECTIONS);
         }
         // Desktop: document Y of each snap top
+        // (counted from the first one: on narrow windows and wide tablets the page starts a
+        // little lower, and the first section could never be scrolled into full focus)
+        const first = snapEls[0]?.getBoundingClientRect().top ?? 0;
         return snapEls.length
-            ? snapEls.map((el) => el.getBoundingClientRect().top + window.scrollY)
+            ? snapEls.map((el) => el.getBoundingClientRect().top - first)
             : Array.from({ length: TOTAL_SECTIONS }, (_, i) => i * viewportH);
     }
 
@@ -273,7 +248,7 @@ import profilePic from '../assets/Profile_pic.jpg';
         snapEls = Array.from(document.querySelectorAll<HTMLElement>('.scroll-proxy .snap-section'));
 
         const updateMode = () => {
-            const nextMobile = document.body.classList.contains('is-mobile');
+            const nextMobile = innerScroller() !== null;
             if (isMobileMode && !nextMobile) {
                 // Leaving mobile: clear any depth transforms once (not every RAF).
                 sections.forEach((s) => {
@@ -281,13 +256,18 @@ import profilePic from '../assets/Profile_pic.jpg';
                 });
             }
             isMobileMode = nextMobile;
-            syncOvalCarveHeights();
+            requestLayout();
         };
         updateMode();
+        layoutText();
+        document.querySelectorAll('.wave-bubble-container .title-wrapper').forEach((el) => titleSizes?.observe(el));
         window.addEventListener('resize', updateMode);
         window.visualViewport?.addEventListener('resize', updateMode);
         if (document.fonts && document.fonts.ready) {
-            document.fonts.ready.then(() => syncOvalCarveHeights());
+            document.fonts.ready.then(() => {
+                fontsLoaded++;
+                requestLayout();
+            });
         }
 
         if (isMobileMode && scrollerEl) {
@@ -304,7 +284,6 @@ import profilePic from '../assets/Profile_pic.jpg';
 
         if (rafId !== null) cancelAnimationFrame(rafId);
         tick();
-        requestAnimationFrame(() => syncOvalCarveHeights());
     }
 
     /** Avoid rewriting the same inline style every RAF — thrashing visibility /
@@ -583,30 +562,69 @@ import profilePic from '../assets/Profile_pic.jpg';
     .bio-content {
         gap: var(--spacing-md);
         transform: translateY(-3vh); /* Original nudge */
+        scale: var(--fit, 1); /* Above 1 where the oval would stay half empty, below 1 where the text would cross it (lib/oval-text.ts, lib/text-fit.ts) */
     }
 
-	/* Oval text flow: carves inert by default; mobile enables them ≤900px */
+	/* Title, text and links are children of .bio-content, one below the other. */
 	.oval-flow {
-		width: 100%;
-		text-align: center;
-	}
-	.oval-carve,
-	.oval-spacer {
-		display: none;
-	}
-
-	/*
-	  Desktop: unwrap .oval-flow so layout matches deployed/main —
-	  name-container + paragraph are flex children of .bio-content again
-	  (gap, max-w-3xl wrap, title size). Carves/spacers stay display:none.
-	*/
-	body.is-desktop .oval-flow {
 		display: contents;
 	}
-	body.is-desktop .oval-carve,
-	body.is-desktop .oval-spacer {
-		display: none !important;
+
+	/* Line breaks chosen in lib/oval-text.ts. Before it has run, the text is a plain centred paragraph.
+	   The box reaches past its parent on both sides, so that a line wider than the parent stays centred.
+	   :not(#_) only adds weight: this has to win over the width rules for narrow windows below. */
+	.wave-bubble-container .bio-content .bio-paragraph.is-shaped:not(#_) {
+		flex-shrink: 0;
+		width: calc(100% + 8rem) !important;
+		max-width: none !important;
+		margin-inline: -4rem !important;
+		padding-inline: 0 !important;
+		white-space: nowrap;
+		text-align: center !important;
 	}
+
+	/* "Becoming": sizes and line breaks for photo and text together, chosen in lib/photo-text.ts.
+	   The rules further down are for the moment before it has run. :not(#_) only adds weight. */
+	.wave-bubble-container .bio-content.is-paired:not(#_) {
+		flex-direction: var(--direction) !important;
+		align-items: center !important;
+		justify-content: center !important;
+		gap: var(--pair-gap) !important;
+		padding: 0 !important;
+		transform: none !important;
+	}
+	.wave-bubble-container .bio-content.is-paired:not(#_) .profile-image-container {
+		flex: none;
+		margin: 0 !important;
+	}
+	.wave-bubble-container .bio-content.is-paired:not(#_) .profile-image {
+		width: auto !important;
+		max-width: none !important;
+		height: var(--photo-height) !important;
+	}
+	.wave-bubble-container .bio-content.is-paired:not(#_) .text-content {
+		flex: none;
+		width: max-content !important;
+		max-width: none !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		gap: calc(var(--letters) * 0.3);
+		text-align: center !important;
+	}
+	.wave-bubble-container .bio-content.is-paired:not(#_) .name-title {
+		font-size: var(--heading) !important;
+	}
+	.wave-bubble-container .bio-content.is-paired:not(#_) .bio-paragraph {
+		width: auto !important;
+		max-width: none !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		font-size: var(--letters) !important;
+		line-height: var(--line) !important;
+		white-space: nowrap;
+		text-align: center !important;
+	}
+
 	body.is-desktop .oval-flow > .bio-paragraph,
 	body.is-desktop .oval-flow > .social-links {
 		/* Recreate main's .w-full.max-w-3xl.text-center wrapper */
@@ -625,26 +643,10 @@ import profilePic from '../assets/Profile_pic.jpg';
 	  a chunkier “small bold” look. Use the same system mono stack as prod.
 	*/
 	body.is-desktop .name-title {
-		font-family: 'SF Mono', Monaco, 'Cascadia Code', ui-monospace, monospace;
+		font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Ubuntu Mono', ui-monospace, monospace;
 		font-weight: 800;
 	}
 
-    /* DESKTOP FIX: Shrink content ONLY on Windows to handle wider font rendering */
-    /* Mac/Linux/Others stay at 1.0 (original perfect design). 0.92 = try closer Mac fill. */
-    @media (min-width: 901px) {
-        body.is-windows .bio-content {
-            transform: translateY(-3vh) scale(0.92);
-            transform-origin: center center;
-            width: 100%;
-        }
-        
-        /* Specific fix for Section 5 (Becoming) to ensure profile picture fits */
-        body.is-windows #section-5 .bio-content {
-             transform: translateY(-3vh) scale(0.92);
-             width: 100%;
-        }
-    }
-	
 	/* Container for title and gradient border */
 	.name-container {
 		position: relative;
@@ -894,7 +896,8 @@ import profilePic from '../assets/Profile_pic.jpg';
         backface-visibility: hidden;
         
         /* ISOLATION: Prevent section interference */
-        contain: layout style paint;
+        /* No paint containment: it cuts off text that is taller than the bubble's box. */
+        contain: layout style;
     }
     
     /*
@@ -988,7 +991,7 @@ import profilePic from '../assets/Profile_pic.jpg';
 
 	/* Keyframes deleted as morphing is now WebGL based */
 
-    /* Narrow viewports: oval taper (1–4) + soft fill (5–6). Bubble geometry frozen. */
+    /* Narrow viewports. Bubble geometry frozen. */
     @media (max-width: 900px) {
         .wave-bubble-container {
             top: 50%;
@@ -1007,81 +1010,8 @@ import profilePic from '../assets/Profile_pic.jpg';
             gap: 0.5rem;
         }
 
-        /*
-          Oval craft is mobile-UA only. Narrow desktop (body.is-desktop ≤900px)
-          keeps the deployed/main look: no shape-outside, 2rem title, 1.25rem body.
-        */
-        body.is-mobile #section-1 .bio-content,
-        body.is-mobile #section-2 .bio-content,
-        body.is-mobile #section-3 .bio-content,
-        body.is-mobile #section-4 .bio-content,
-        body.is-mobile #section-6 .bio-content {
-            /* Anchor for absolutely centered oval-flow (endosome box, not flex quirks) */
-            display: block !important;
-            position: relative;
-            width: 100%;
-            height: 100%;
-            gap: 0;
-            transform: none !important;
-            margin: 0;
-            padding: 0;
-        }
-
-        body.is-mobile .oval-flow {
-            /*
-              Content-sized oval centered on the bubble. Mobile sketch tracks
-              the same bubble via content_pos, so this is the charcoal center.
-              Carve height must match in-flow copy — oversized floats loft text.
-            */
-            --oval-flow-w: 86%;
-            --oval-pole: 1.1em;
-            --oval-nudge-y: 0px;
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            transform: translate(-50%, calc(-50% + var(--oval-nudge-y)));
-            width: var(--oval-flow-w);
-            height: auto;
-            max-width: 100%;
-            max-height: 82%;
-            text-align: center;
-            display: block;
-        }
-
-        body.is-mobile .oval-carve {
-            display: block;
-            height: var(--oval-carve-h, 22em);
-            width: 50%;
-        }
-
-        /*
-          Full ellipse (x = 1 - sqrt(1-(2t-1)^2)) with pole floor at 70% of the
-          half-float so tip chords stay ~30% of flow width — oval silhouette
-          without zero-width clearout at the bottom.
-        */
-        body.is-mobile .carve-left {
-            float: left;
-            shape-outside: polygon(0% 0%, 70% 0%, 51.6% 6.25%, 33.9% 12.5%, 21.9% 18.75%, 13.4% 25%, 7.3% 31.25%, 3.2% 37.5%, 0.8% 43.75%, 0% 50%, 0.8% 56.25%, 3.2% 62.5%, 7.3% 68.75%, 13.4% 75%, 21.9% 81.25%, 33.9% 87.5%, 51.6% 93.75%, 70% 100%, 0% 100%);
-            shape-margin: clamp(3px, 1.4cqmin, 10px);
-        }
-
-        body.is-mobile .carve-right {
-            float: right;
-            shape-outside: polygon(100% 0%, 30% 0%, 48.4% 6.25%, 66.1% 12.5%, 78.1% 18.75%, 86.6% 25%, 92.7% 31.25%, 96.8% 37.5%, 99.2% 43.75%, 100% 50%, 99.2% 56.25%, 96.8% 62.5%, 92.7% 68.75%, 86.6% 75%, 78.1% 81.25%, 66.1% 87.5%, 48.4% 93.75%, 30% 100%, 100% 100%);
-            shape-margin: clamp(3px, 1.4cqmin, 10px);
-        }
-
-        body.is-mobile .oval-spacer {
-            display: block;
-            height: var(--oval-pole);
-            width: 100%;
-        }
-
-        @supports not (height: 1cqmin) {
-            body.is-mobile .carve-left,
-            body.is-mobile .carve-right {
-                shape-margin: 6px;
-            }
+        body.is-mobile .bio-content {
+            gap: var(--spacing-sm);
         }
 
         body.is-mobile .oval-flow .name-title {
@@ -1091,19 +1021,17 @@ import profilePic from '../assets/Profile_pic.jpg';
         body.is-mobile .oval-flow .bio-paragraph {
             font-size: clamp(1.28rem, 4.8vw, 1.48rem) !important;
             line-height: 1.38 !important;
-            max-width: none !important;
-            /* Match Becoming (.text-content gap) — breathing room under title */
-            margin: var(--spacing-sm) 0 0 !important;
+            max-width: 78%;
+            margin: 0 !important;
             padding: 0 !important;
             text-align: center !important;
         }
 
         body.is-mobile .oval-flow .social-links {
-            margin-top: 0.75rem;
-            clear: both;
+            margin-top: 0.25rem;
         }
 
-        /* Narrow desktop: deployed/main bubble + type (oval unwrap is global above) */
+        /* Narrow desktop: deployed/main bubble + type */
         body.is-desktop .wave-bubble-container {
              width: min(90vw, 600px);
              height: min(85vh, 800px);
@@ -1178,11 +1106,6 @@ import profilePic from '../assets/Profile_pic.jpg';
             width: calc(100vw - 8px);
             height: calc(100dvh - 80px);
             padding: 0.75rem;
-        }
-
-        body.is-mobile .oval-flow {
-            --oval-flow-w: 88%;
-            --oval-pole: 1em;
         }
 
         body.is-mobile .oval-flow .bio-paragraph {
@@ -1327,6 +1250,13 @@ import profilePic from '../assets/Profile_pic.jpg';
         color: #4A1A8B;
         transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
     }
+    /* Sections are click-through (pointer-events: none) so wheel/swipe reach
+       the scroller, and desktop never re-enables them per frame. Make only the
+       "What now?" icons clickable while that section is in focus. data-active
+       is written on change only, so this does not thrash in RAF. */
+    .wave-bubble-container[data-active="6"] #section-6 .social-links a {
+        pointer-events: auto;
+    }
 	html.dark .social-links a {
 		background: rgba(255,255,255,0.08);
 		color: rgba(220,230,245,0.9);
@@ -1370,48 +1300,23 @@ import profilePic from '../assets/Profile_pic.jpg';
         }
     }
 
-    /* FINAL WINDOWS OVERRIDE: Ensure Section 5 obeys the shrink rule */
-    /* This must be at the very end to override any other media query specificity */
-    /* FINAL WINDOWS OVERRIDE: Targeted Fix for Becoming Section */
-    @media (min-width: 901px) {
-        /* 1. Global scale for text sections (1–4, 6). Becoming overrides below — no scale. */
-        body.is-windows .bio-content {
-            transform: translateY(-3vh) scale(0.92); 
-            transform-origin: center center;
-            width: 100%;
+    /* Low and fairly wide: phones held sideways and small desktop windows. The photo goes beside
+       the text, as on wide windows; above it there would be room for tiny letters only. */
+    @media (min-width: 600px) and (max-width: 900px) and (max-height: 600px) {
+        .wave-bubble-container #section-5 .bio-content {
+            flex-direction: row !important;
+            gap: 0.5rem !important;
+            /* The oval's width follows the window's height here. */
+            width: min(100%, 102vh) !important;
+            padding-inline: 0 !important;
+            transform: translateY(-2vh) !important;
         }
-
-        /* 2. SPECIFIC fix for "Becoming" layout (intentional — leave scale off) */
-        /* STRATEGY: Move Text Right + Increase Vertical Height */
-        /* Updated Selector for Maximum Specificity */
-        body.is-windows .wave-bubble-container #section-5 .bio-content {
-             /* Standardize position */
-             /* USER FIX: Apply the 12vw shift HERE -> FORCE RIGHT */
-             transform: translate(6vw, -4.5vh) !important;
-             transform-origin: center center !important;
-             width: 100% !important;
-             max-width: 95% !important; 
-             
-             /* MOVE TEXT RIGHT by increasing gap */
-             gap: 2.5rem !important; 
-             align-items: center !important;
+        .wave-bubble-container #section-5 .text-content {
+            width: auto !important;
+            padding-inline: 0;
         }
-        
-        /* Standard Profile Pic */
-        body.is-windows #section-5 .profile-image {
-             width: 160px !important; 
-        }
-
-        /* TALLER CONTAINER via Vertical Text Flow */
-        body.is-windows #section-5 .bio-paragraph {
-             font-size: 1.35rem !important;
-             line-height: 1.75 !important;  /* Enhance height */
-             
-             /* NARROW COLUMN -> Forces text into more lines (Taller) */
-             max-width: 25ch !important;     
-             
-             text-align: center !important;
-             margin: 0 !important;
+        .wave-bubble-container #section-5 .bio-paragraph {
+            max-width: none !important;
         }
     }
 </style>

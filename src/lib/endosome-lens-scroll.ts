@@ -36,6 +36,17 @@ export function nearestSectionIndex(scrollY: number, centers: number[]): number 
   return best;
 }
 
+/**
+ * The home page's own scroll container, or null when the document scrolls. Only phones and
+ * narrow tablets have one (see the max-width: 900px rules in index.astro): a wide tablet is
+ * `is-mobile` too, but its page scrolls like on a desktop.
+ */
+export function innerScroller(): HTMLElement | null {
+  if (!document.body.classList.contains('is-mobile')) return null;
+  if (!window.matchMedia('(max-width: 900px)').matches) return null;
+  return document.querySelector<HTMLElement>('.content-wrapper');
+}
+
 /** Snap tops relative to a scroll container (mobile inner scroller). */
 export function snapCentersInScroller(
   snaps: ArrayLike<{ offsetTop: number }>,

@@ -44,6 +44,11 @@
 /media/*
   Cache-Control: public, max-age=604800, must-revalidate
 
+# Fonts: without this every page change asks for them again, and text appears in one font and jumps to another.
+# Not immutable; a changed font gets a new file name.
+/fonts/*
+  Cache-Control: public, max-age=2592000
+
 # Long-term caching for SVG files
 /HeartStopperSVG/*
   Cache-Control: public, max-age=31536000, immutable

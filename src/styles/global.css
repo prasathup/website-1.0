@@ -134,6 +134,37 @@ html {
     background-color: var(--current-bg-dark);
   }
 
+  /* iPhone and iPad Safari paint the area behind the clock themselves. They copy a fixed, full-width,
+     plain-coloured element at the top edge; without one, scrolled text shows there. 3px was ignored,
+     6px worked (iOS 26 simulator), hence 8px. It lies under the menu icons and fades into the band.
+     Only iOS knows -webkit-touch-callout. body.ios-device is no use here: it is never set, because
+     the script in <head> runs before <body> exists. */
+  @supports (-webkit-touch-callout: none) {
+    #status-bar-shim {
+      height: max(8px, env(safe-area-inset-top, 0px));
+      z-index: calc(var(--z-header) - 1); /* above the content, below the menu */
+      background-color: var(--current-bg-light) !important;
+    }
+
+    html.dark #status-bar-shim {
+      background-color: var(--current-bg-dark) !important;
+    }
+
+    #status-bar-shim::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      height: 36px;
+      background: linear-gradient(var(--current-bg-light), transparent);
+    }
+
+    html.dark #status-bar-shim::after {
+      background: linear-gradient(var(--current-bg-dark), transparent);
+    }
+  }
+
   /* Bottom safe area shim (home indicator region) - iOS ONLY */
   /* Hidden by default to prevent Chrome/Android band issue */
   #status-bar-shim-bottom {
@@ -268,19 +299,21 @@ html.theme-animating {
 
 /* View Transitions API overrides for theme toggling */
 /* Disable default cross-fade for the root to prevent theme flicker/fades */
-::view-transition-old(root),
-::view-transition-new(root) {
+html.theme-flipping::view-transition-old(root),
+html.theme-flipping::view-transition-new(root) {
   animation: none !important;
   mix-blend-mode: normal;
 }
 
-/* Smooth re-enable of transitions after theme switch */
-html:not(.theme-animating) {
-  transition: background-color 0.2s ease-out, color 0.2s ease-out;
+/* Page changes: the browser keeps the old page until the new one is ready, then lets one dissolve into the other.
+   Browsers without this (Firefox) simply change the page. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
 }
-
-html:not(.theme-animating) body {
-  transition: background-color 0.2s ease-out, color 0.2s ease-out;
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-timing-function: ease-in-out;
 }
 
 /* Ensure body text size var is recognized in Safari */
